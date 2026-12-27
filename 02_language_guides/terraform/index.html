@@ -1450,6 +1450,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Quick Start Example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bootstrap-the-state-bucket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bootstrap the state bucket
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reach-the-private-web-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reach the private web servers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -8838,6 +8866,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Quick Start Example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bootstrap-the-state-bucket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bootstrap the state bucket
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reach-the-private-web-servers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reach the private web servers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -11134,446 +11190,116 @@ Run the same checks from the repository root with Terraform on your path and acc
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/verify_terraform_examples.py
 </code></pre></div>
 <h3 id="quick-start-example">Quick Start Example<a class="headerlink" href="#quick-start-example" title="Permanent link">&para;</a></h3>
-<p>This AWS configuration illustrates the conventions together. Supply your own backend and user data template:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">## versions.tf - Terraform and provider version constraints</span>
-<span class="nb">terraform</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">required_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~&gt; 1.17.0"</span>
-
-<span class="w">  </span><span class="nb">required_providers</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nb">aws</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="na">source</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"hashicorp/aws"</span>
-<span class="w">      </span><span class="na">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~&gt; 5.0"</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="kr">backend</span><span class="w"> </span><span class="nv">"s3"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">bucket</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="s2">"mycompany-terraform-state"</span>
-<span class="w">    </span><span class="na">key</span><span class="w">            </span><span class="o">=</span><span class="w"> </span><span class="s2">"projects/web-app/terraform.tfstate"</span>
-<span class="w">    </span><span class="na">region</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="s2">"us-east-1"</span>
-<span class="w">    </span><span class="na">encrypt</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">    </span><span class="na">dynamodb_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"terraform-state-locks"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="c1">## providers.tf - Provider configuration with default tags</span>
-<span class="kr">provider</span><span class="w"> </span><span class="nv">"aws"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">region</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.aws_region</span>
-
-<span class="w">  </span><span class="nb">default_tags</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">local.common_tags</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="c1">## variables.tf - Input variable declarations</span>
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"project"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Project name used for resource naming and tagging"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
-
-<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">can</span><span class="p">(</span><span class="nf">regex</span><span class="p">(</span><span class="s2">"^[a-z][a-z0-9-]{2,29}$"</span><span class="p">,</span><span class="w"> </span><span class="nv">var.project</span><span class="p">))</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Project must be lowercase alphanumeric with hyphens, 3-30 characters."</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"environment"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Environment name (dev, staging, prod)"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
-
-<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">contains</span><span class="p">([</span><span class="s2">"dev", "staging", "prod"</span><span class="p">],</span><span class="w"> </span><span class="nv">var.environment</span><span class="p">)</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Environment must be dev, staging, or prod."</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"aws_region"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"AWS region for resource deployment"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"us-east-1"</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"vpc_cidr"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"CIDR block for VPC network"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"10.0.0.0/16"</span>
-
-<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">can</span><span class="p">(</span><span class="nf">cidrhost</span><span class="p">(</span><span class="nv">var.vpc_cidr</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">))</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"VPC CIDR must be a valid IPv4 CIDR block."</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"availability_zones"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"List of availability zones for subnet distribution"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="kt">string</span><span class="p">)</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"us-east-1a", "us-east-1b"</span><span class="p">]</span>
-
-<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span><span class="w"> </span><span class="err">&gt;</span><span class="p">=</span><span class="w"> </span><span class="m">2</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"At least 2 availability zones required for high availability."</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"enable_nat_gateway"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Enable NAT Gateway for private subnets (incurs costs)"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">bool</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"instance_type"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"EC2 instance type for application servers"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.small"</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"instance_count"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Number of application server instances"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="kt">number</span>
-<span class="w">  </span><span class="na">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="m">2</span>
-
-<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">var.instance_count</span><span class="w"> </span><span class="err">&gt;</span><span class="p">=</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="err">&amp;&amp;</span><span class="w"> </span><span class="nv">var.instance_count</span><span class="w"> </span><span class="err">&lt;</span><span class="p">=</span><span class="w"> </span><span class="m">10</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Instance count must be between 1 and 10."</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">variable</span><span class="w"> </span><span class="nv">"additional_tags"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Additional tags to apply to all resources"</span>
-<span class="w">  </span><span class="na">type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nf">map</span><span class="p">(</span><span class="kt">string</span><span class="p">)</span>
-<span class="w">  </span><span class="nb">default</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span>
-<span class="p">}</span>
-
-<span class="c1">## locals.tf - Computed local values</span>
+<p>The <a href="https://github.com/tydukes/coding-style-guide/tree/main/examples/terraform/aws-quickstart">AWS quickstart</a>
+runs two private Amazon Linux web servers in separate availability zones. Start in the repository root
+with Terraform 1.17.x. Copy the configuration, mock test, provider lock file and boot script into an empty
+directory. These checks download the provider and run without AWS credentials.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">source_dir</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/examples/terraform/aws-quickstart"</span>
+<span class="nv">sandbox</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="s2">"</span>
+cp<span class="w"> </span><span class="s2">"</span><span class="nv">$source_dir</span><span class="s2">"</span>/<span class="o">{</span>main.tf,user_data.sh,sandbox.tftest.hcl,.terraform.lock.hcl<span class="o">}</span><span class="w"> </span><span class="s2">"</span><span class="nv">$sandbox</span><span class="s2">/"</span>
+<span class="nb">cd</span><span class="w"> </span><span class="s2">"</span><span class="nv">$sandbox</span><span class="s2">"</span>
+terraform<span class="w"> </span>fmt<span class="w"> </span>-check
+terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-lockfile<span class="o">=</span><span class="nb">readonly</span>
+terraform<span class="w"> </span>validate
+terraform<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
+<p>The mock plan uses an unsorted set of western US zones to catch hardcoded eastern US names.
+The provider queries the selected region and the configuration chooses two standard zones.
+Pass the script as text to <code>user_data</code>. The AWS provider handles encoding.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Excerpts from main.tf</span>
 <span class="nb">locals</span><span class="w"> </span><span class="p">{</span>
-<span class="c1">  # Common resource naming prefix</span>
-<span class="w">  </span><span class="na">name_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${var.project}-${var.environment}"</span>
-
-<span class="c1">  # Common tags applied to all resources</span>
-<span class="w">  </span><span class="na">common_tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="na">Project</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">var.project</span>
-<span class="w">      </span><span class="na">Environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.environment</span>
-<span class="w">      </span><span class="na">ManagedBy</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"terraform"</span>
-<span class="w">      </span><span class="na">Repository</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"github.com/myorg/myrepo"</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nv">var.additional_tags</span>
-<span class="w">  </span><span class="p">)</span>
-
-<span class="c1">  # Subnet CIDR calculation</span>
-<span class="w">  </span><span class="na">public_subnet_cidrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="err">for</span><span class="w"> </span><span class="err">idx</span><span class="w"> </span><span class="err">in</span><span class="w"> </span><span class="nf">range</span><span class="p">(</span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">))</span><span class="w"> </span><span class="p">:</span>
-<span class="w">    </span><span class="nf">cidrsubnet</span><span class="p">(</span><span class="nv">var.vpc_cidr</span><span class="p">,</span><span class="w"> </span><span class="m">8</span><span class="p">,</span><span class="w"> </span><span class="err">idx</span><span class="p">)</span>
-<span class="w">  </span><span class="p">]</span>
-
-<span class="w">  </span><span class="na">private_subnet_cidrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="err">for</span><span class="w"> </span><span class="err">idx</span><span class="w"> </span><span class="err">in</span><span class="w"> </span><span class="nf">range</span><span class="p">(</span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">))</span><span class="w"> </span><span class="p">:</span>
-<span class="w">    </span><span class="nf">cidrsubnet</span><span class="p">(</span><span class="nv">var.vpc_cidr</span><span class="p">,</span><span class="w"> </span><span class="m">8</span><span class="p">,</span><span class="w"> </span><span class="err">idx</span><span class="w"> </span><span class="err">+</span><span class="w"> </span><span class="m">100</span><span class="p">)</span>
-<span class="w">  </span><span class="p">]</span>
+<span class="w">  </span><span class="na">zones</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">slice</span><span class="p">(</span><span class="nf">sort</span><span class="p">(</span><span class="nv">data.aws_availability_zones.available.names</span><span class="p">),</span><span class="w"> </span><span class="m">0</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">)</span>
 <span class="p">}</span>
-
-<span class="c1">## data.tf - External data source lookups</span>
-<span class="kr">data</span><span class="w"> </span><span class="nc">"aws_ami"</span><span class="w"> </span><span class="nv">"ubuntu"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">most_recent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">  </span><span class="na">owners</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"099720109477"</span><span class="p">]</span><span class="c1"> # Canonical</span>
-
-<span class="w">  </span><span class="nb">filter</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">name</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"name"</span>
-<span class="w">    </span><span class="na">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"</span><span class="p">]</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">filter</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">name</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"virtualization-type"</span>
-<span class="w">    </span><span class="na">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"hvm"</span><span class="p">]</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">data</span><span class="w"> </span><span class="nc">"aws_caller_identity"</span><span class="w"> </span><span class="nv">"current"</span><span class="w"> </span><span class="p">{}</span>
-
-<span class="kr">data</span><span class="w"> </span><span class="nc">"aws_region"</span><span class="w"> </span><span class="nv">"current"</span><span class="w"> </span><span class="p">{}</span>
-
-<span class="c1">## main.tf - Primary resource definitions</span>
-
-<span class="c1">###############################################################################</span>
-<span class="c1"># VPC and Networking</span>
-<span class="c1">###############################################################################</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_vpc"</span><span class="w"> </span><span class="nv">"main"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">cidr_block</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">var.vpc_cidr</span>
-<span class="w">  </span><span class="na">enable_dns_hostnames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">  </span><span class="na">enable_dns_support</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-vpc"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_internet_gateway"</span><span class="w"> </span><span class="nv">"main"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-igw"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_subnet"</span><span class="w"> </span><span class="nv">"public"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">                   </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w">                  </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-<span class="w">  </span><span class="na">cidr_block</span><span class="w">              </span><span class="o">=</span><span class="w"> </span><span class="nv">local.public_subnet_cidrs[count.index</span><span class="p">]</span>
-<span class="w">  </span><span class="na">availability_zone</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">var.availability_zones[count.index</span><span class="p">]</span>
-<span class="w">  </span><span class="na">map_public_ip_on_launch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-public-${var.availability_zones[count.index]}"</span>
-<span class="w">    </span><span class="na">Type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"public"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_subnet"</span><span class="w"> </span><span class="nv">"private"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">             </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w">            </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-<span class="w">  </span><span class="na">cidr_block</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nv">local.private_subnet_cidrs[count.index</span><span class="p">]</span>
-<span class="w">  </span><span class="na">availability_zone</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.availability_zones[count.index</span><span class="p">]</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-private-${var.availability_zones[count.index]}"</span>
-<span class="w">    </span><span class="na">Type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"private"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_eip"</span><span class="w"> </span><span class="nv">"nat"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nv">var.enable_nat_gateway</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="m">0</span>
-<span class="w">  </span><span class="na">domain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"vpc"</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-nat-eip-${var.availability_zones[count.index]}"</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="na">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_internet_gateway.main</span><span class="p">]</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_nat_gateway"</span><span class="w"> </span><span class="nv">"main"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="nv">var.enable_nat_gateway</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="m">0</span>
-<span class="w">  </span><span class="na">allocation_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_eip.nat[count.index].id</span>
-<span class="w">  </span><span class="na">subnet_id</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.public[count.index].id</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-nat-${var.availability_zones[count.index]}"</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="na">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_internet_gateway.main</span><span class="p">]</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_route_table"</span><span class="w"> </span><span class="nv">"public"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-
-<span class="w">  </span><span class="nb">route</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">cidr_block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.0.0.0/0"</span>
-<span class="w">    </span><span class="na">gateway_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_internet_gateway.main.id</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-public-rt"</span>
-<span class="w">    </span><span class="na">Type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"public"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_route_table_association"</span><span class="w"> </span><span class="nv">"public"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
-<span class="w">  </span><span class="na">subnet_id</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.public[count.index].id</span>
-<span class="w">  </span><span class="na">route_table_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_route_table.public.id</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_route_table"</span><span class="w"> </span><span class="nv">"private"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-
-<span class="w">  </span><span class="err">dynamic</span><span class="w"> </span><span class="s2">"route"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">for_each</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.enable_nat_gateway</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="p">[</span><span class="m">1</span><span class="p">]</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<span class="w">    </span><span class="nb">content</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="na">cidr_block</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.0.0.0/0"</span>
-<span class="w">      </span><span class="na">nat_gateway_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_nat_gateway.main[count.index].id</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-private-rt-${var.availability_zones[count.index]}"</span>
-<span class="w">    </span><span class="na">Type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"private"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_route_table_association"</span><span class="w"> </span><span class="nv">"private"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
-<span class="w">  </span><span class="na">subnet_id</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.private[count.index].id</span>
-<span class="w">  </span><span class="na">route_table_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_route_table.private[count.index].id</span>
-<span class="p">}</span>
-
-<span class="c1">###############################################################################</span>
-<span class="c1"># Security Groups</span>
-<span class="c1">###############################################################################</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_security_group"</span><span class="w"> </span><span class="nv">"web"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">name_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-web-"</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Security group for web application servers"</span>
-<span class="w">  </span><span class="na">vpc_id</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-web-sg"</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">lifecycle</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">create_before_destroy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_vpc_security_group_ingress_rule"</span><span class="w"> </span><span class="nv">"web_http"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">security_group_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_security_group.web.id</span>
-<span class="w">  </span><span class="na">description</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">"Allow HTTP traffic from internet"</span>
-
-<span class="w">  </span><span class="na">from_port</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="m">80</span>
-<span class="w">  </span><span class="na">to_port</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="m">80</span>
-<span class="w">  </span><span class="na">ip_protocol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tcp"</span>
-<span class="w">  </span><span class="na">cidr_ipv4</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.0.0.0/0"</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow-http"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_vpc_security_group_ingress_rule"</span><span class="w"> </span><span class="nv">"web_https"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">security_group_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_security_group.web.id</span>
-<span class="w">  </span><span class="na">description</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">"Allow HTTPS traffic from internet"</span>
-
-<span class="w">  </span><span class="na">from_port</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="m">443</span>
-<span class="w">  </span><span class="na">to_port</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="m">443</span>
-<span class="w">  </span><span class="na">ip_protocol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tcp"</span>
-<span class="w">  </span><span class="na">cidr_ipv4</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.0.0.0/0"</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow-https"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_vpc_security_group_egress_rule"</span><span class="w"> </span><span class="nv">"web_all"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">security_group_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_security_group.web.id</span>
-<span class="w">  </span><span class="na">description</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">"Allow all outbound traffic"</span>
-
-<span class="w">  </span><span class="na">ip_protocol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"-1"</span>
-<span class="w">  </span><span class="na">cidr_ipv4</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.0.0.0/0"</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow-all-outbound"</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="c1">###############################################################################</span>
-<span class="c1"># EC2 Instances</span>
-<span class="c1">###############################################################################</span>
 
 <span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_instance"</span><span class="w"> </span><span class="nv">"web"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">count</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="nv">var.instance_count</span>
-<span class="w">  </span><span class="na">ami</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_ami.ubuntu.id</span>
-<span class="w">  </span><span class="na">instance_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.instance_type</span>
-<span class="w">  </span><span class="na">subnet_id</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.private[count.index</span><span class="w"> </span><span class="err">%</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)].</span><span class="err">id</span>
+<span class="w">  </span><span class="na">count</span><span class="w">                       </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_subnet.private</span><span class="p">)</span>
+<span class="w">  </span><span class="na">ami</span><span class="w">                         </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_ssm_parameter.image.value</span>
+<span class="w">  </span><span class="na">instance_type</span><span class="w">               </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.small"</span>
+<span class="w">  </span><span class="na">subnet_id</span><span class="w">                   </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.private[count.index].id</span>
+<span class="w">  </span><span class="na">associate_public_ip_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">false</span>
+<span class="w">  </span><span class="na">vpc_security_group_ids</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_security_group.web.id</span><span class="p">]</span>
+<span class="w">  </span><span class="na">iam_instance_profile</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_iam_instance_profile.web.name</span>
+<span class="w">  </span><span class="na">user_data</span><span class="w">                   </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="p">(</span><span class="s2">"${path.module}/user_data.sh"</span><span class="p">)</span>
+<span class="w">  </span><span class="na">user_data_replace_on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
 
-<span class="w">  </span><span class="na">vpc_security_group_ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_security_group.web.id</span><span class="p">]</span>
-
-<span class="w">  </span><span class="nb">root_block_device</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">volume_type</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="s2">"gp3"</span>
-<span class="w">    </span><span class="na">volume_size</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="m">20</span>
-<span class="w">    </span><span class="na">encrypted</span><span class="w">             </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">    </span><span class="na">delete_on_termination</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">metadata_options</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">http_endpoint</span><span class="w">               </span><span class="o">=</span><span class="w"> </span><span class="s2">"enabled"</span>
-<span class="w">    </span><span class="na">http_tokens</span><span class="w">                 </span><span class="o">=</span><span class="w"> </span><span class="s2">"required"</span>
-<span class="w">    </span><span class="na">http_put_response_hop_limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="na">user_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">base64encode</span><span class="p">(</span><span class="nf">templatefile</span><span class="p">(</span><span class="s2">"${path.module}/user_data.sh"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.environment</span>
-<span class="w">    </span><span class="na">project</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">var.project</span>
-<span class="w">  </span><span class="p">}))</span>
-
-<span class="w">  </span><span class="nb">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">Name</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"${local.name_prefix}-web-${count.index + 1}"</span>
-<span class="w">    </span><span class="na">Index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">count.index</span><span class="w"> </span><span class="err">+</span><span class="w"> </span><span class="m">1</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="nb">lifecycle</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">create_before_destroy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">true</span>
-<span class="w">    </span><span class="na">ignore_changes</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nb">ami, user_data</span><span class="p">]</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="c1">## outputs.tf - Output value declarations</span>
-<span class="kr">output</span><span class="w"> </span><span class="nv">"vpc_id"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"ID of the created VPC"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"vpc_cidr"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"CIDR block of the VPC"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.cidr_block</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"public_subnet_ids"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"List of public subnet IDs"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.public</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"private_subnet_ids"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"List of private subnet IDs"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_subnet.private</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"nat_gateway_ips"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Elastic IPs of NAT Gateways"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">var.enable_nat_gateway</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="nv">aws_eip.nat</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">public_ip</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"web_security_group_id"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"ID of web application security group"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_security_group.web.id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"web_instance_ids"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"IDs of web application EC2 instances"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_instance.web</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"web_instance_private_ips"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Private IP addresses of web instances"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_instance.web</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">private_ip</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"account_id"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"AWS Account ID where resources are deployed"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_caller_identity.current.account_id</span>
-<span class="p">}</span>
-
-<span class="kr">output</span><span class="w"> </span><span class="nv">"region"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"AWS region where resources are deployed"</span>
-<span class="w">  </span><span class="na">value</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_region.current.name</span>
+<span class="c1">  # Wait until the package manager can reach the repositories.</span>
+<span class="w">  </span><span class="na">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="nv">aws_route_table_association.private</span><span class="p">,</span>
+<span class="w">    </span><span class="nv">aws_vpc_security_group_egress_rule.https</span><span class="p">,</span>
+<span class="w">    </span><span class="nv">aws_iam_role_policy_attachment.session</span>
+<span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>This example demonstrates:</p>
-<ul>
-<li>✅ <strong>File organization</strong>: Logical separation (versions.tf, providers.tf, variables.tf, locals.tf, data.tf, main.tf,
-  outputs.tf)</li>
-<li>✅ <strong>Naming conventions</strong>: Consistent snake_case for resources, variables, and outputs</li>
-<li>✅ <strong>Variable validation</strong>: Input validation with helpful error messages</li>
-<li>✅ <strong>Type constraints</strong>: Explicit types (string, number, bool, list, map)</li>
-<li>✅ <strong>Local values</strong>: Computed values for DRY configuration</li>
-<li>✅ <strong>Data sources</strong>: External lookups (AMI, account info, region)</li>
-<li>✅ <strong>Resource grouping</strong>: Logical sections with comments</li>
-<li>✅ <strong>Dynamic blocks</strong>: Conditional route creation based on NAT Gateway enablement</li>
-<li>✅ <strong>Count and indexing</strong>: Multiple subnets across availability zones</li>
-<li>✅ <strong>Lifecycle rules</strong>: create_before_destroy, ignore_changes, prevent_destroy</li>
-<li>✅ <strong>Security hardening</strong>: IMDSv2, encrypted volumes, least-privilege security groups</li>
-<li>✅ <strong>Tagging strategy</strong>: Consistent tags applied via default_tags and resource-specific tags</li>
-<li>✅ <strong>Dependency management</strong>: Explicit and implicit dependencies</li>
-<li>✅ <strong>Output organization</strong>: Comprehensive outputs for downstream consumption</li>
-</ul>
+<h4 id="bootstrap-the-state-bucket">Bootstrap the state bucket<a class="headerlink" href="#bootstrap-the-state-bucket" title="Permanent link">&para;</a></h4>
+<p>Stop here for a credential-free check. Live deployment incurs charges for two instances, storage,
+a public IPv4 address, a shared NAT gateway and data transfer. Both zones depend on that one gateway.
+Use a disposable commercial AWS account with permission to create the network, launch instances,
+create and pass an IAM role, read public parameters and manage the state bucket.
+Install the AWS CLI, Session Manager plugin, <code>uuidgen</code> and <code>jq</code>. Verify your AWS CLI identity
+before continuing. Keep this Bash shell open through cleanup.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">AWS_REGION</span><span class="o">=</span>us-west-2
+<span class="nb">export</span><span class="w"> </span><span class="nv">TF_VAR_aws_region</span><span class="o">=</span><span class="s2">"</span><span class="nv">$AWS_REGION</span><span class="s2">"</span>
+aws<span class="w"> </span>sts<span class="w"> </span>get-caller-identity
+</code></pre></div>
+<p>Choose a new globally unique bucket for this sandbox. The following Bash commands handle the
+special bucket creation syntax for <code>us-east-1</code>. Stop on any error. Keep the bucket separate from
+the web stack so destroying the stack preserves its state history.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">bucket</span><span class="o">=</span><span class="s2">"tf-web-</span><span class="k">$(</span>uuidgen<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">'[:upper:]'</span><span class="w"> </span><span class="s1">'[:lower:]'</span><span class="k">)</span><span class="s2">"</span>
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"Record this state bucket name: </span><span class="nv">$bucket</span><span class="s2">"</span>
+
+create_state_bucket<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="o">[[</span><span class="w"> </span><span class="s2">"</span><span class="nv">$AWS_REGION</span><span class="s2">"</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"us-east-1"</span><span class="w"> </span><span class="o">]]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
+<span class="w">    </span>aws<span class="w"> </span>s3api<span class="w"> </span>create-bucket<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">    </span>aws<span class="w"> </span>s3api<span class="w"> </span>create-bucket<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>--create-bucket-configuration<span class="w"> </span><span class="s2">"LocationConstraint=</span><span class="nv">$AWS_REGION</span><span class="s2">"</span>
+<span class="w">  </span><span class="k">fi</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">    </span>aws<span class="w"> </span>s3api<span class="w"> </span>put-public-access-block<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>--public-access-block-configuration<span class="w"> </span><span class="se">\</span>
+<span class="w">      </span><span class="s1">'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">    </span>aws<span class="w"> </span>s3api<span class="w"> </span>put-bucket-versioning<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>--versioning-configuration<span class="w"> </span><span class="nv">Status</span><span class="o">=</span>Enabled
+<span class="o">}</span>
+
+create_state_bucket
+aws<span class="w"> </span>s3api<span class="w"> </span>get-bucket-versioning<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span>
+</code></pre></div>
+<p>Wait for versioning to propagate before writing state. The <a href="https://developer.hashicorp.com/terraform/language/backend/s3">S3 backend</a>
+uses native locking. Grant bucket listing, read and write access to the state object, plus read, write
+and delete access to its <code>.tflock</code> object. Review the plan before confirming deployment.</p>
+<div class="highlight"><pre><span></span><code>terraform<span class="w"> </span>init<span class="w"> </span>-reconfigure<span class="w"> </span>-lockfile<span class="o">=</span><span class="nb">readonly</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-backend-config<span class="o">=</span><span class="s2">"bucket=</span><span class="nv">$bucket</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-backend-config<span class="o">=</span><span class="s2">"region=</span><span class="nv">$AWS_REGION</span><span class="s2">"</span>
+terraform<span class="w"> </span>plan
+terraform<span class="w"> </span>apply
+terraform<span class="w"> </span>output<span class="w"> </span>web_instance_ids
+</code></pre></div>
+<h4 id="reach-the-private-web-servers">Reach the private web servers<a class="headerlink" href="#reach-the-private-web-servers" title="Permanent link">&para;</a></h4>
+<p>The instances have no public IP addresses or inbound security group rules. The boot script starts
+the Systems Manager agent and installs NGINX using outbound HTTPS. Use the
+<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html">Session Manager plugin</a>
+with permission to describe managed instances and start a port forwarding session.
+Wait for the target to report <code>Online</code> and for package installation to finish.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">target</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>terraform<span class="w"> </span>output<span class="w"> </span>-json<span class="w"> </span>web_instance_ids<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.[0]'</span><span class="k">)</span><span class="s2">"</span>
+aws<span class="w"> </span>ssm<span class="w"> </span>describe-instance-information<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--filters<span class="w"> </span><span class="s2">"Key=InstanceIds,Values=</span><span class="nv">$target</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--query<span class="w"> </span><span class="s1">'InstanceInformationList[].PingStatus'</span>
+
+aws<span class="w"> </span>ssm<span class="w"> </span>start-session<span class="w"> </span>--target<span class="w"> </span><span class="s2">"</span><span class="nv">$target</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--document-name<span class="w"> </span>AWS-StartPortForwardingSession<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--parameters<span class="w"> </span><span class="s1">'{"portNumber":["80"],"localPortNumber":["8080"]}'</span>
+</code></pre></div>
+<p>In a second terminal, check the hostname returned through the tunnel.</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>--fail<span class="w"> </span>http://127.0.0.1:8080/
+<span class="c1"># Hello from ip-10-0-...</span>
+</code></pre></div>
+<p>Stop the tunnel with Ctrl+C. In the original shell review the destroy plan, confirm deletion and check
+that the state is empty. The versioned bucket remains billable. Retain it under your state retention
+policy or empty all versions and delete the dedicated bucket after confirming recovery is no longer needed.</p>
+<div class="highlight"><pre><span></span><code>terraform<span class="w"> </span>destroy
+terraform<span class="w"> </span>state<span class="w"> </span>list
+aws<span class="w"> </span>s3api<span class="w"> </span>list-object-versions<span class="w"> </span>--bucket<span class="w"> </span><span class="s2">"</span><span class="nv">$bucket</span><span class="s2">"</span><span class="w"> </span>--query<span class="w"> </span><span class="s1">'Versions[].Key'</span>
+</code></pre></div>
 <h2 id="naming-conventions">Naming Conventions<a class="headerlink" href="#naming-conventions" title="Permanent link">&para;</a></h2>
 <h3 id="resource-names">Resource Names<a class="headerlink" href="#resource-names" title="Permanent link">&para;</a></h3>
 <p>Use <strong>snake_case</strong> for all Terraform resource identifiers:</p>
