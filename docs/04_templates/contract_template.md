@@ -527,8 +527,8 @@ molecule test -s compliance              # Compliance scenario
 
 ### Example 1: Terraform VPC Module Contract
 
-See the [Terraform guide Testing section](../02_language_guides/terraform.md#module-contract) for a complete
-VPC module CONTRACT.md example.
+See the [Terraform module contracts](../02_language_guides/terraform.md#module-contracts-and-guarantees)
+for a complete VPC module CONTRACT.md example.
 
 ### Example 2: Ansible Webserver Role Contract
 
