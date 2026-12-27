@@ -1406,48 +1406,58 @@ terraform workspace show
 
 ### Native Terraform Testing
 
-Use Terraform's built-in testing framework:
+Save this test beside the three files in the [complete module example](#complete-module-example).
+The mock uses the installed AWS provider schema. Both plans run without AWS credentials.
 
 ```hcl
-## tests/vpc_validation.tftest.hcl
+# runnable: vpc-network/vpc_validation.tftest.hcl
+mock_provider "aws" {}
+
 variables {
-  vpc_cidr_block = "10.0.0.0/16"
-  environment    = "test"
-  project        = "myapp"
+  vpc_cidr_block     = "10.0.0.0/16"
+  environment        = "dev"
+  project            = "myapp"
+  availability_zones = ["us-east-1a", "us-east-1b"]
 }
 
 run "validate_vpc_creation" {
-  command = apply
+  command = plan
 
   assert {
-    condition     = aws_vpc.main.cidr_block == "10.0.0.0/16"
+    condition     = aws_vpc.main.cidr_block == var.vpc_cidr_block
     error_message = "VPC CIDR block does not match expected value"
   }
 
   assert {
-    condition     = aws_vpc.main.enable_dns_hostnames == true
+    condition     = aws_vpc.main.enable_dns_hostnames
     error_message = "DNS hostnames must be enabled"
   }
-}
-
-run "validate_subnet_count" {
-  command = plan
 
   assert {
-    condition     = length(aws_subnet.public) >= 2
-    error_message = "Must create at least 2 public subnets"
+    condition     = length(aws_subnet.public) == length(var.availability_zones)
+    error_message = "Expected one public subnet per availability zone"
   }
+}
+
+run "reject_unknown_environment" {
+  command = plan
+
+  variables {
+    environment = "unknown"
+  }
+
+  expect_failures = [var.environment]
 }
 ```
 
-Run tests:
+From the module directory, initialize dependencies before testing. Restrict discovery to the mock suite.
 
 ```bash
-terraform test
-terraform test -verbose
+terraform init -backend=false -input=false
+terraform test -filter=vpc_validation.tftest.hcl -junit-xml=test-results.xml
 ```
 
-### Terratest (Go-based Testing)
+### Terratest (Go-based Integration Testing)
 
 ```go
 // tests/vpc_test.go
@@ -1527,6 +1537,7 @@ Fast checks that run on every commit:
 terraform fmt -check -recursive
 
 # Terraform validation
+terraform init -backend=false -input=false
 terraform validate
 
 # TFLint for best practices
@@ -1579,57 +1590,21 @@ jobs:
 
 #### Tier 2: Unit Tests (Module-Level, Run on PR)
 
-Test individual modules in isolation using Terratest or native Terraform tests:
-
-```go
-// tests/unit/s3_bucket_test.go
-package test
-
-import (
-    "testing"
-    "github.com/gruntwork-io/terratest/modules/terraform"
-    "github.com/stretchr/testify/assert"
-)
-
-func TestS3BucketModule(t *testing.T) {
-    t.Parallel()
-
-    terraformOptions := &terraform.Options{
-        TerraformDir: "../../modules/s3-bucket",
-        Vars: map[string]interface{}{
-            "bucket_name": "test-bucket-12345",
-            "environment": "test",
-            "versioning_enabled": true,
-        },
-        NoColor: true,
-    }
-
-    defer terraform.Destroy(t, terraformOptions)
-
-    // Test Plan
-    planExitCode := terraform.InitAndPlanWithExitCode(t, terraformOptions)
-    assert.Equal(t, 0, planExitCode, "Plan should succeed")
-
-    // Test Apply
-    terraform.Apply(t, terraformOptions)
-
-    // Validate Outputs
-    bucketName := terraform.Output(t, terraformOptions, "bucket_name")
-    assert.Equal(t, "test-bucket-12345", bucketName)
-
-    bucketArn := terraform.Output(t, terraformOptions, "bucket_arn")
-    assert.Contains(t, bucketArn, "arn:aws:s3:::test-bucket-12345")
-
-    // Validate versioning is enabled
-    versioning := terraform.Output(t, terraformOptions, "versioning_enabled")
-    assert.Equal(t, "true", versioning)
-}
-```
+Use native mocks for module behavior and plain Go tests for local helper code.
+Keep the default Terraform test directory and module root free of live suites.
 
 **Native Terraform Unit Tests**:
 
 ```hcl
 # tests/s3_bucket.tftest.hcl
+mock_provider "aws" {
+  mock_resource "aws_s3_bucket" {
+    defaults = {
+      arn = "arn:aws:s3:::test-bucket-12345"
+    }
+  }
+}
+
 variables {
   bucket_name = "test-bucket-12345"
   environment = "test"
@@ -1675,6 +1650,59 @@ run "validate_outputs" {
 ```
 
 #### Tier 3: Integration Tests (Full Stack, Run Nightly/Pre-Release)
+
+Run Terratest apply and destroy only in an isolated integration account with a protected runner.
+Set `TEST_BUCKET_NAME` to an available, globally unique bucket name for each run.
+
+```go
+// tests/integration/s3_bucket_test.go
+package test
+
+import (
+    "os"
+    "testing"
+    "github.com/gruntwork-io/terratest/modules/terraform"
+    "github.com/stretchr/testify/assert"
+)
+
+func TestS3BucketModule(t *testing.T) {
+    t.Parallel()
+    name := os.Getenv("TEST_BUCKET_NAME")
+    if name == "" {
+        t.Fatal("Set TEST_BUCKET_NAME before running integration tests")
+    }
+
+    terraformOptions := &terraform.Options{
+        TerraformDir: "../../modules/s3-bucket",
+        Vars: map[string]interface{}{
+            "bucket_name": name,
+            "environment": "test",
+            "versioning_enabled": true,
+        },
+        NoColor: true,
+    }
+
+    defer terraform.Destroy(t, terraformOptions)
+
+    // Test Plan
+    planExitCode := terraform.InitAndPlanWithExitCode(t, terraformOptions)
+    assert.Contains(t, []int{0, 2}, planExitCode, "Plan should succeed")
+
+    // Test Apply
+    terraform.Apply(t, terraformOptions)
+
+    // Validate Outputs
+    bucketName := terraform.Output(t, terraformOptions, "bucket_name")
+    assert.Equal(t, name, bucketName)
+
+    bucketArn := terraform.Output(t, terraformOptions, "bucket_arn")
+    assert.Contains(t, bucketArn, "arn:aws:s3:::"+name)
+
+    // Validate versioning is enabled
+    versioning := terraform.Output(t, terraformOptions, "versioning_enabled")
+    assert.Equal(t, "true", versioning)
+}
+```
 
 Test complete infrastructure stacks in isolated environments:
 
@@ -1843,8 +1871,10 @@ This module is tested with:
 Run tests:
 
 ```bash
-terraform test                    # Native tests
-cd tests && go test -v -timeout 30m  # Terratest
+terraform init -backend=false -input=false
+terraform test                    # Mocked native tests
+# In the protected integration job only
+go test -v -timeout 30m ./tests/integration/...
 ```
 
 ````
@@ -1878,18 +1908,18 @@ For each module, verify:
 
 #### Coverage Reporting
 
-Generate and track coverage reports:
+Terraform reports test outcomes. Go coverage measures statements in Go helper packages.
+Neither metric measures HCL line coverage. Use the checklist above for Terraform behavior.
 
 ```bash
-# Generate test coverage report
-go test -v -coverprofile=coverage.out ./...
-go tool cover -html=coverage.out -o coverage.html
-
-# Terraform test coverage
-terraform test -json | tee test-results.json
-
-# Parse results for CI/CD
-jq '.test_results[] | select(.status != "pass")' test-results.json
+# Run from the module root in Bash with jq installed.
+set -euo pipefail
+terraform init -backend=false -input=false
+status=0
+terraform test -json -junit-xml=test-results.xml > test-events.jsonl || status=$?
+jq 'select(.type == "diagnostic") | .diagnostic' test-events.jsonl >&2
+jq -e 'select(.type == "test_summary") | .test_summary' test-events.jsonl > test-results.json
+exit "$status"
 ```
 
 ### CI/CD Integration
@@ -1927,7 +1957,9 @@ pre-commit run --all-files
 
 #### GitHub Actions CI/CD Pipeline
 
-Complete testing pipeline with tiered approach:
+The pipeline examples assume a Terraform module at the repository root with mocked native tests.
+For the Go jobs, use a root `go.mod`, helper packages and tests in `tests/unit`, and cloud tests in
+`tests/integration`. The protected integration runner must provide sandbox access and Terraform.
 
 ```yaml
 # .github/workflows/terraform-ci.yml
@@ -1992,88 +2024,63 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
 
       - name: Run Terraform Tests
-        run: terraform test
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.21'
-
-      - name: Run Terratest Unit Tests
         run: |
-          cd tests/unit
-          go test -v -timeout 20m -parallel 4
-        env:
-          AWS_DEFAULT_REGION: us-east-1
+          terraform init -backend=false -input=false
+          terraform test -json -junit-xml=test-results.xml > test-events.jsonl
+
+      - name: Upload native reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-test-results
+          path: |
+            test-results.xml
+            test-events.jsonl
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+
+      - name: Run local Go tests
+        run: go test -timeout 20m ./tests/unit/...
 
   # Tier 3: Integration Tests (only on main branch)
   integration-tests:
     name: Integration Tests
     runs-on: ubuntu-latest
     needs: unit-tests
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: integration
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
-
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
-
-      - uses: actions/setup-go@v5
+          terraform_wrapper: false
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.21'
-
+          go-version: '1.26'
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TEST_ROLE }}
+          aws-region: us-east-1
       - name: Run Integration Tests
-        run: |
-          cd tests/integration
-          go test -v -timeout 60m
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-1
+          TEST_BUCKET_NAME: ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: go test -json -timeout 60m ./tests/integration/... > integration.jsonl
 
       - name: Upload Test Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-test-results
-          path: tests/integration/test-results.json
-
-  # Generate Test Report
-  test-report:
-    name: Generate Test Report
-    runs-on: ubuntu-latest
-    needs: [static-analysis, unit-tests]
-    if: always()
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download Test Results
-        uses: actions/download-artifact@v4
-        with:
-          pattern: '*-test-results'
-
-      - name: Generate Report
-        run: |
-          echo "# Test Results" > test-report.md
-          echo "## Summary" >> test-report.md
-          echo "- Static Analysis: ${{ needs.static-analysis.result }}" >> test-report.md
-          echo "- Unit Tests: ${{ needs.unit-tests.result }}" >> test-report.md
-
-      - name: Comment PR
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const report = fs.readFileSync('test-report.md', 'utf8');
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: report
-            });
+          path: integration.jsonl
 ```
 
 #### GitLab CI Pipeline
@@ -2092,7 +2099,9 @@ variables:
 # Tier 1: Static Analysis
 terraform-validate:
   stage: validate
-  image: hashicorp/terraform:$TF_VERSION
+  image:
+    name: hashicorp/terraform:$TF_VERSION
+    entrypoint: [""]
   script:
     - terraform fmt -check -recursive
     - terraform init -backend=false
@@ -2100,61 +2109,75 @@ terraform-validate:
 
 tflint:
   stage: validate
-  image: ghcr.io/terraform-linters/tflint:latest
+  image:
+    name: ghcr.io/terraform-linters/tflint:latest
+    entrypoint: [""]
   script:
     - tflint --recursive
 
 tfsec:
   stage: validate
-  image: aquasec/tfsec:latest
+  image:
+    name: aquasec/tfsec:latest
+    entrypoint: [""]
   script:
     - tfsec . --soft-fail=false
 
 # Tier 2: Unit Tests
 terraform-test:
   stage: test-unit
-  image: hashicorp/terraform:$TF_VERSION
+  image:
+    name: hashicorp/terraform:$TF_VERSION
+    entrypoint: [""]
   script:
-    - terraform test
+    - terraform init -backend=false -input=false
+    - terraform test -json -junit-xml=test-results.xml > test-events.jsonl
   artifacts:
+    when: always
+    paths:
+      - test-events.jsonl
     reports:
       junit: test-results.xml
 
-terratest-unit:
+go-unit:
   stage: test-unit
-  image: golang:1.24
+  image: golang:1.26-alpine
   script:
-    - cd tests/unit
-    - go test -v -timeout 20m ./... | tee test-output.log
+    - go test -timeout 20m -coverprofile=coverage.out ./tests/unit/...
+    - go tool cover -func=coverage.out
   artifacts:
     paths:
-      - tests/unit/test-output.log
+      - coverage.out
 
-# Tier 3: Integration Tests
+# Tier 3: Protected shell runner with Go, Terraform and sandbox credentials
 terratest-integration:
   stage: test-integration
-  image: golang:1.24
-  only:
-    - main
-    - tags
+  tags: [integration]
+  environment: integration
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   script:
-    - cd tests/integration
-    - go test -v -timeout 60m ./...
+    - export TEST_BUCKET_NAME="ci-${CI_PROJECT_ID}-${CI_PIPELINE_ID}-${CI_JOB_ID}"
+    - go test -json -timeout 60m ./tests/integration/... > integration.jsonl
   artifacts:
+    when: always
     paths:
-      - tests/integration/test-results.json
+      - integration.jsonl
 
-# Generate Coverage Report
 test-coverage:
   stage: report
-  image: golang:1.24
+  image: golang:1.26-alpine
+  needs:
+    - job: go-unit
+      artifacts: true
   script:
-    - go test -coverprofile=coverage.out ./...
     - go tool cover -html=coverage.out -o coverage.html
-  coverage: '/coverage: \d+.\d+% of statements/'
+    - go run github.com/boumenot/gocover-cobertura@v1.6.0 < coverage.out > coverage.xml
+    - test -s coverage.xml
   artifacts:
     paths:
       - coverage.html
+      - coverage.xml
     reports:
       coverage_report:
         coverage_format: cobertura
@@ -2263,36 +2286,23 @@ gh api repos/:owner/:repo/deployments/:deployment_id/statuses \
 
 #### Coverage Metrics Collection
 
-Track test coverage over time:
+Run this collector in the repository root after downloading `test-events.jsonl` and `coverage.out`.
+It reads the final summary event once, including errors and skips. Missing summaries fail the job.
 
 ```bash
-#!/bin/bash
-# scripts/collect-coverage.sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Run tests with coverage
-terraform test -json > test-results.json
-cd tests && go test -coverprofile=coverage.out ./... -json > go-test-results.json
-
-# Parse coverage
-COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}')
-
-# Store metrics
-cat > coverage-metrics.json <<EOF
-{
-  "timestamp": "$(date -Iseconds)",
-  "terraform_tests": {
-    "total": $(jq '.test_results | length' test-results.json),
-    "passed": $(jq '[.test_results[] | select(.status == "pass")] | length' test-results.json)
-  },
-  "go_tests": {
-    "coverage": "$COVERAGE"
+go_coverage=$(go tool cover -func=coverage.out | awk '$1 == "total:" {print $3}')
+test -n "$go_coverage"
+jq -e --arg coverage "$go_coverage" '
+  select(.type == "test_summary") | .test_summary |
+  {
+    timestamp: (now | todate),
+    terraform_tests: (. + {total: (.passed + .failed + .errored + .skipped)}),
+    go_tests: {statement_coverage: $coverage}
   }
-}
-EOF
-
-# Push to metrics system
-curl -X POST https://metrics.example.com/coverage \
-  -d @coverage-metrics.json
+' test-events.jsonl > coverage-metrics.json
 ```
 
 ---
@@ -9930,28 +9940,27 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
 
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_TEST_ROLE }}
-          aws-region: us-east-1
-
-      - name: Terraform Init
-        run: terraform init
-
-      - name: Run Terraform Tests
-        run: terraform test -verbose
+      - name: Run mocked Terraform tests
+        run: |
+          terraform init -backend=false -input=false
+          terraform test -junit-xml=test-results.xml
 
       - name: Upload Test Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-test-results
-          path: tests/
+          path: test-results.xml
 
   terratest:
     name: Terratest Integration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: integration
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     needs: [validate]
     steps:
@@ -9984,14 +9993,14 @@ jobs:
         run: |
           go test -v -timeout 60m -parallel 10 \
             -run TestVPC \
-            -json > test-results.json
+            -json > test-events.jsonl
 
       - name: Upload Terratest Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terratest-results
-          path: tests/test-results.json
+          path: tests/test-events.jsonl
 
   apply-dev:
     name: Apply to Dev
@@ -10252,13 +10261,16 @@ tfsec:
   allow_failure: true
 
 terraform-test:
-  extends: .terraform_base
+  image:
+    name: hashicorp/terraform:$TF_VERSION
+    entrypoint: [""]
   stage: test
   script:
-    - terraform test -verbose
+    - terraform init -backend=false -input=false
+    - terraform test -junit-xml=test-results.xml
   artifacts:
-    paths:
-      - tests/
+    reports:
+      junit: test-results.xml
     when: always
     expire_in: 7 days
   rules:
@@ -10267,6 +10279,7 @@ terraform-test:
 
 terratest:
   stage: test
+  environment: integration
   image: golang:1.24
   before_script:
     - apt-get update && apt-get install -y wget unzip
@@ -10274,17 +10287,14 @@ terratest:
     - unzip terraform_${TF_VERSION}_linux_amd64.zip -d /usr/local/bin/
     - cd tests && go mod download
   script:
-    - go test -v -timeout 60m -parallel 10 -json > test-results.json
+    - go test -v -timeout 60m -parallel 10 -json > test-events.jsonl
   artifacts:
     paths:
-      - tests/test-results.json
-    reports:
-      junit: tests/test-results.json
+      - tests/test-events.jsonl
     when: always
     expire_in: 7 days
   rules:
-    - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   allow_failure: true
 
 .plan_template:

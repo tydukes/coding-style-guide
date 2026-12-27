@@ -12,6 +12,7 @@ GUIDE = Path(__file__).resolve().parents[1] / "docs/02_language_guides/terraform
 # Keep this list explicit so deleting or misspelling a marker cannot skip a check.
 FILES = {
     "vpc-network/main.tf",
+    "vpc-network/vpc_validation.tftest.hcl",
     "vpc-network/variables.tf",
     "vpc-network/outputs.tf",
     "validation/variables.tf",
@@ -84,6 +85,12 @@ def main() -> None:
                 ["validate"],
             ):
                 subprocess.run(["terraform", *args], cwd=module, check=True)
+            if module.name == "vpc-network":
+                subprocess.run(
+                    ["terraform", "test", "-filter=vpc_validation.tftest.hcl"],
+                    cwd=module,
+                    check=True,
+                )
 
 
 if __name__ == "__main__":
