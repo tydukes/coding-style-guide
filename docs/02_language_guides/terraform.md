@@ -59,6 +59,19 @@ for backward compatibility and its exceptions. Review provider and module versio
 
 ---
 
+## Azure quickstart
+
+[AzureRM setup and cleanup](https://github.com/tydukes/coding-style-guide/tree/main/examples/terraform/azure-quickstart)
+
+```bash
+cd examples/terraform/azure-quickstart
+terraform init -lockfile=readonly
+terraform fmt -check
+terraform validate
+# Mocked plans check the resource group and virtual network without Azure credentials.
+terraform test -verbose
+```
+
 ## Quick Reference
 
 | **Category** | **Convention** | **Example** | **Notes** |
