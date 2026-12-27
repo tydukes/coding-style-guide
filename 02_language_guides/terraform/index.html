@@ -1687,10 +1687,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#conditional-dynamic-blocks-with-nested-iteration" class="md-nav__link">
+  <a href="#cloudwatch-alarms-with-stable-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Conditional Dynamic Blocks with Nested Iteration
+        CloudWatch Alarms with Stable Keys
       
     </span>
   </a>
@@ -9075,10 +9075,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#conditional-dynamic-blocks-with-nested-iteration" class="md-nav__link">
+  <a href="#cloudwatch-alarms-with-stable-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Conditional Dynamic Blocks with Nested Iteration
+        CloudWatch Alarms with Stable Keys
       
     </span>
   </a>
@@ -12076,85 +12076,151 @@ terraform.tfvars        # Variable value assignments (gitignored)
 <span class="w">  </span><span class="na">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">local.common_tags</span>
 <span class="p">}</span>
 </code></pre></div>
-<h4 id="conditional-dynamic-blocks-with-nested-iteration">Conditional Dynamic Blocks with Nested Iteration<a class="headerlink" href="#conditional-dynamic-blocks-with-nested-iteration" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="c1">## CloudWatch alarms with dynamic thresholds per environment</span>
+<h4 id="cloudwatch-alarms-with-stable-keys">CloudWatch Alarms with Stable Keys<a class="headerlink" href="#cloudwatch-alarms-with-stable-keys" title="Permanent link">&para;</a></h4>
+<p>Build <code>for_each</code> keys from server names and metric labels known before the first plan.
+Use the generated instance ID only in the alarm dimension. Choose
+<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html">EC2 metrics</a>
+by their exact names. <code>alarm_actions</code> takes a collection of ARNs as an argument.</p>
+<p>Save this example as <code>main.tf</code> in an empty directory.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">terraform</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nb">required_providers</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nb">aws</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="na">source</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"hashicorp/aws"</span>
+<span class="w">      </span><span class="na">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~&gt; 5.0"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kr">variable</span><span class="w"> </span><span class="nv">"ami_id"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
+<span class="p">}</span>
+
+<span class="kr">variable</span><span class="w"> </span><span class="nv">"environment"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">type</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
+<span class="w">  </span><span class="na">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"prod"</span>
+
+<span class="w">  </span><span class="nb">validation</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">contains</span><span class="p">([</span><span class="s2">"dev", "staging", "prod"</span><span class="p">],</span><span class="w"> </span><span class="nv">var.environment</span><span class="p">)</span>
+<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Choose dev, staging or prod."</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kr">variable</span><span class="w"> </span><span class="nv">"sns_topic_arn"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">type</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="kt">string</span>
+<span class="w">  </span><span class="na">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">null</span>
+<span class="p">}</span>
+
 <span class="nb">locals</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="nb">alarm_config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nb">prod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="nb">cpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="m">80</span>
-<span class="w">        </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="m">2</span>
-<span class="w">        </span><span class="na">datapoints_to_alarm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2</span>
-<span class="w">        </span><span class="na">treat_missing_data</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"breaching"</span>
-<span class="w">      </span><span class="p">}</span>
-<span class="w">      </span><span class="nb">memory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="m">85</span>
-<span class="w">        </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="m">3</span>
-<span class="w">        </span><span class="na">datapoints_to_alarm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2</span>
-<span class="w">        </span><span class="na">treat_missing_data</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"breaching"</span>
-<span class="w">      </span><span class="p">}</span>
-<span class="w">      </span><span class="nb">disk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="m">90</span>
-<span class="w">        </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="m">1</span>
-<span class="w">        </span><span class="na">datapoints_to_alarm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span>
-<span class="w">        </span><span class="na">treat_missing_data</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"breaching"</span>
-<span class="w">      </span><span class="p">}</span>
+<span class="w">  </span><span class="na">servers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">toset</span><span class="p">([</span><span class="s2">"web-a", "web-b"</span><span class="p">])</span>
+<span class="w">  </span><span class="nb">metrics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nb">cpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="na">name</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="s2">"CPUUtilization"</span>
+<span class="w">      </span><span class="na">statistic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Average"</span>
+<span class="w">      </span><span class="na">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.environment</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="s2">"prod"</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="m">80</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="m">90</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="nb">staging</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="nb">cpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="m">90</span>
-<span class="w">        </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="m">3</span>
-<span class="w">        </span><span class="na">datapoints_to_alarm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">3</span>
-<span class="w">        </span><span class="na">treat_missing_data</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">"notBreaching"</span>
-<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="nb">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="na">name</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="s2">"StatusCheckFailed"</span>
+<span class="w">      </span><span class="na">statistic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Maximum"</span>
+<span class="w">      </span><span class="na">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="nb">dev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="na">alarms_for_environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">try</span><span class="p">(</span><span class="nv">local.alarm_config[var.environment</span><span class="p">],</span><span class="w"> </span><span class="p">{})</span>
+<span class="w">  </span><span class="nb">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">prod</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"cpu", "status"</span><span class="p">]</span>
+<span class="w">    </span><span class="na">staging</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"cpu"</span><span class="p">]</span>
+<span class="w">    </span><span class="na">dev</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_instance"</span><span class="w"> </span><span class="nv">"web"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">for_each</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">local.servers</span>
+<span class="w">  </span><span class="na">ami</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">var.ami_id</span>
+<span class="w">  </span><span class="na">instance_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.micro"</span>
+<span class="w">  </span><span class="nb">tags</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="na">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">each.key</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
 
 <span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_cloudwatch_metric_alarm"</span><span class="w"> </span><span class="nv">"instance_alarms"</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nb">for_each</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="err">for</span><span class="w"> </span><span class="err">pair</span><span class="w"> </span><span class="err">in</span><span class="w"> </span><span class="nf">setproduct</span><span class="p">(</span><span class="nv">aws_instance.web</span><span class="p">[</span><span class="err">*</span><span class="p">].</span><span class="err">id</span><span class="p">,</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="nv">local.alarms_for_environment</span><span class="p">))</span><span class="w"> </span><span class="p">:</span>
+<span class="w">    </span><span class="err">for</span><span class="w"> </span><span class="err">pair</span><span class="w"> </span><span class="err">in</span><span class="w"> </span><span class="nf">setproduct</span><span class="p">(</span><span class="nv">local.servers</span><span class="p">,</span><span class="w"> </span><span class="nv">local.enabled[var.environment</span><span class="p">])</span><span class="w"> </span><span class="p">:</span>
 <span class="w">    </span><span class="s2">"${pair[0]}-${pair[1]}"</span><span class="w"> </span><span class="o">=</span><span class="err">&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="na">instance_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">pair</span><span class="p">[</span><span class="m">0</span><span class="p">]</span>
-<span class="w">      </span><span class="na">metric_name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">pair</span><span class="p">[</span><span class="m">1</span><span class="p">]</span>
-<span class="w">      </span><span class="na">config</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nv">local.alarms_for_environment[pair[1</span><span class="p">]]</span>
+<span class="w">      </span><span class="na">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">pair</span><span class="p">[</span><span class="m">0</span><span class="p">]</span>
+<span class="w">      </span><span class="na">metric</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">local.metrics[pair[1</span><span class="p">]]</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="na">alarm_name</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="s2">"${var.project}-${var.environment}-${each.value.instance_id}-${each.value.metric_name}"</span>
+<span class="w">  </span><span class="na">alarm_name</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="s2">"${var.environment}-${each.key}"</span>
 <span class="w">  </span><span class="na">comparison_operator</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"GreaterThanThreshold"</span>
-<span class="w">  </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.config.evaluation_periods</span>
-<span class="w">  </span><span class="na">metric_name</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="nf">title</span><span class="p">(</span><span class="nv">each.value.metric_name</span><span class="p">)</span>
+<span class="w">  </span><span class="na">evaluation_periods</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="m">2</span>
+<span class="w">  </span><span class="na">metric_name</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.metric.name</span>
 <span class="w">  </span><span class="na">namespace</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="s2">"AWS/EC2"</span>
-<span class="w">  </span><span class="na">period</span><span class="w">              </span><span class="o">=</span><span class="w"> </span><span class="s2">"300"</span>
-<span class="w">  </span><span class="na">statistic</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="s2">"Average"</span>
-<span class="w">  </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.config.threshold</span>
-<span class="w">  </span><span class="na">alarm_description</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"${title(each.value.metric_name)} utilization alarm for ${each.value.instance_id}"</span>
-<span class="w">  </span><span class="na">treat_missing_data</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.config.treat_missing_data</span>
-<span class="w">  </span><span class="na">datapoints_to_alarm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.config.datapoints_to_alarm</span>
+<span class="w">  </span><span class="na">period</span><span class="w">              </span><span class="o">=</span><span class="w"> </span><span class="m">300</span>
+<span class="w">  </span><span class="na">statistic</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.metric.statistic</span>
+<span class="w">  </span><span class="na">threshold</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.metric.threshold</span>
+<span class="w">  </span><span class="na">alarm_actions</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nv">var.sns_topic_arn</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="kt">null</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nv">var.sns_topic_arn</span><span class="p">]</span>
 
 <span class="w">  </span><span class="nb">dimensions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">InstanceId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.instance_id</span>
+<span class="w">    </span><span class="na">InstanceId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_instance.web[each.value.server].id</span>
 <span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="err">dynamic</span><span class="w"> </span><span class="s2">"alarm_actions"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">for_each</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.enable_sns_notifications</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="p">[</span><span class="nv">var.sns_topic_arn</span><span class="p">]</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<span class="w">    </span><span class="nb">content</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="na">alarm_actions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">alarm_actions.value</span><span class="p">]</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="na">tags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span>
-<span class="w">    </span><span class="nv">local.common_tags</span><span class="p">,</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="na">InstanceId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.instance_id</span>
-<span class="w">      </span><span class="na">MetricType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">each.value.metric_name</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">)</span>
 <span class="p">}</span>
+</code></pre></div>
+<p>Save this mock test as <code>alarms.tftest.hcl</code> beside <code>main.tf</code>. A single plan from empty state
+must determine all four production alarm addresses before AWS assigns any instance IDs.</p>
+<div class="highlight"><pre><span></span><code><span class="err">mock_provider</span><span class="w"> </span><span class="s2">"aws"</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">ami_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"ami-0123456789abcdef0"</span>
+<span class="p">}</span>
+
+<span class="err">run</span><span class="w"> </span><span class="s2">"first_plan"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
+
+<span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">condition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span>
+<span class="w">      </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">)</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="err">&amp;&amp;</span>
+<span class="w">      </span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">[</span><span class="s2">"web-a-cpu"].metric_name == "CPUUtilization"</span><span class="w"> </span><span class="err">&amp;&amp;</span>
+<span class="w">      </span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">[</span><span class="s2">"web-b-status"].metric_name == "StatusCheckFailed"</span><span class="w"> </span><span class="err">&amp;&amp;</span>
+<span class="w">      </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">[</span><span class="s2">"web-a-cpu"</span><span class="p">].</span><span class="err">alarm_actions</span><span class="p">)</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="m">0</span>
+<span class="w">    </span><span class="p">)</span>
+<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Expected two EC2 metrics per server and no notifications."</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="err">run</span><span class="w"> </span><span class="s2">"staging_notifications"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
+
+<span class="w">  </span><span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">environment</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="s2">"staging"</span>
+<span class="w">    </span><span class="na">sns_topic_arn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"arn:aws:sns:us-east-1:123456789012:alerts"</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">condition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span>
+<span class="w">      </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">)</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="err">&amp;&amp;</span>
+<span class="w">      </span><span class="nf">alltrue</span><span class="p">([</span><span class="err">for</span><span class="w"> </span><span class="err">alarm</span><span class="w"> </span><span class="err">in</span><span class="w"> </span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="w"> </span><span class="p">:</span>
+<span class="w">        </span><span class="nf">contains</span><span class="p">(</span><span class="nv">alarm.alarm_actions</span><span class="p">,</span><span class="w"> </span><span class="nv">var.sns_topic_arn</span><span class="p">)</span>
+<span class="w">      </span><span class="p">])</span>
+<span class="w">    </span><span class="p">)</span>
+<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Expected one alarm per server with the configured topic."</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="err">run</span><span class="w"> </span><span class="s2">"dev"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
+
+<span class="w">  </span><span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dev"</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_cloudwatch_metric_alarm.instance_alarms</span><span class="p">)</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="m">0</span>
+<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Development should have no alarms."</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Run the plans locally without AWS credentials. The mock provider creates no infrastructure.</p>
+<div class="highlight"><pre><span></span><code>terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span>
+terraform<span class="w"> </span>validate
+terraform<span class="w"> </span><span class="nb">test</span>
 </code></pre></div>
 <h4 id="dynamic-blocks-for-iam-policies">Dynamic Blocks for IAM Policies<a class="headerlink" href="#dynamic-blocks-for-iam-policies" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><span class="c1">## Dynamically construct IAM policy with multiple statements</span>
@@ -17311,51 +17377,44 @@ destruction and recreation of all subsequent resources.</p>
 <li>Converting <code>count</code> to <code>for_each</code> requires state migration</li>
 </ul>
 <h3 id="implicit-dependencies-missing">Implicit Dependencies Missing<a class="headerlink" href="#implicit-dependencies-missing" title="Permanent link">&para;</a></h3>
-<p><strong>Issue</strong>: Terraform can't detect dependencies that exist only at runtime, causing creation order failures.</p>
-<p><strong>Example</strong>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">## Bad - Implicit dependency not detected</span>
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_instance"</span><span class="w"> </span><span class="nv">"app"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">ami</span><span class="w">                    </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_ami.ubuntu.id</span>
-<span class="w">  </span><span class="na">instance_type</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.micro"</span>
-<span class="w">  </span><span class="na">vpc_security_group_ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_security_group.app.id</span><span class="p">]</span><span class="c1">  # Explicit dependency</span>
-
-<span class="w">  </span><span class="na">user_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;&lt;-</span><span class="dl">EOF</span>
-<span class="sh">              #!/bin/bash</span>
-<span class="sh">              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/</span>
-<span class="dl">              EOF</span>
-<span class="c1">  # Terraform doesn't know EC2 needs S3 bucket to exist!</span>
+<p>Terraform infers the dependency on the bucket from <code>aws_s3_bucket.config.bucket</code> in user data.
+The script uses a fixed key, so Terraform cannot infer that the configuration upload must
+finish before the instance starts. Without that ordering, the first download can fail.</p>
+<p>For a fixed key, use <a href="https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on"><code>depends_on</code></a>
+to wait for the object. This fragment assumes an AMI with the AWS CLI, network access to S3,
+and an existing instance profile with <code>s3:GetObject</code> permission for the configuration file.</p>
+<div class="highlight"><pre><span></span><code><span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_s3_bucket"</span><span class="w"> </span><span class="nv">"config"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">bucket_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"app-config-"</span>
 <span class="p">}</span>
 
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_s3_bucket"</span><span class="w"> </span><span class="nv">"config"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"app-config-bucket"</span>
+<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_s3_object"</span><span class="w"> </span><span class="nv">"config"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">bucket</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_s3_bucket.config.id</span>
+<span class="w">  </span><span class="na">key</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"config.yml"</span>
+<span class="w">  </span><span class="na">content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">yamlencode</span><span class="p">({</span><span class="w"> </span><span class="na">log_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"info"</span><span class="w"> </span><span class="p">})</span>
+<span class="p">}</span>
+
+<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_instance"</span><span class="w"> </span><span class="nv">"app"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">ami</span><span class="w">                  </span><span class="o">=</span><span class="w"> </span><span class="nv">var.ami_id</span>
+<span class="w">  </span><span class="na">instance_type</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.micro"</span>
+<span class="w">  </span><span class="na">iam_instance_profile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">var.instance_profile</span>
+
+<span class="w">  </span><span class="na">user_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;&lt;-</span><span class="dl">EOF_SCRIPT</span>
+<span class="sh">    #!/bin/bash</span>
+<span class="sh">    set -eu</span>
+<span class="sh">    install -d /etc/app</span>
+<span class="sh">    aws s3 cp "s3://${aws_s3_bucket.config.bucket}/config.yml" /etc/app/config.yml</span>
+<span class="dl">  EOF_SCRIPT</span>
+
+<span class="c1">  # The bootstrap script knows the fixed object key independently of Terraform.</span>
+<span class="w">  </span><span class="na">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_s3_object.config</span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><strong>Solution</strong>: Add explicit <code>depends_on</code> for runtime dependencies.</p>
-<div class="highlight"><pre><span></span><code><span class="c1">## Good - Explicit dependency ensures creation order</span>
-<span class="kr">resource</span><span class="w"> </span><span class="nc">"aws_instance"</span><span class="w"> </span><span class="nv">"app"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">ami</span><span class="w">                    </span><span class="o">=</span><span class="w"> </span><span class="nv">data.aws_ami.ubuntu.id</span>
-<span class="w">  </span><span class="na">instance_type</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="s2">"t3.micro"</span>
-<span class="w">  </span><span class="na">vpc_security_group_ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">aws_security_group.app.id</span><span class="p">]</span>
-
-<span class="w">  </span><span class="na">user_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;&lt;-</span><span class="dl">EOF</span>
-<span class="sh">              #!/bin/bash</span>
-<span class="sh">              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/</span>
-<span class="dl">              EOF</span>
-
-<span class="w">  </span><span class="na">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="nv">aws_s3_bucket.config</span><span class="p">,</span><span class="c1">  # Ensure bucket exists before EC2</span>
-<span class="w">    </span><span class="nv">aws_iam_role_policy_attachment.app_s3_access</span><span class="c1">  # And permissions</span>
-<span class="w">  </span><span class="p">]</span>
-<span class="p">}</span>
+<p>If the key can come from Terraform, replace the copy command with the following line inside
+the heredoc and remove <code>depends_on</code>. Referencing the object key gives Terraform the same ordering.</p>
+<div class="highlight"><pre><span></span><code>aws<span class="w"> </span>s3<span class="w"> </span>cp<span class="w"> </span><span class="s2">"s3://</span><span class="si">${</span><span class="nv">aws_s3_bucket</span><span class="p">.config.bucket</span><span class="si">}</span><span class="s2">/</span><span class="si">${</span><span class="nv">aws_s3_object</span><span class="p">.config.key</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>/etc/app/config.yml
 </code></pre></div>
-<p><strong>Key Points</strong>:</p>
-<ul>
-<li>Terraform detects dependencies from attribute references</li>
-<li>Runtime dependencies (scripts, policies) need <code>depends_on</code></li>
-<li>Use <code>depends_on</code> sparingly; prefer attribute references</li>
-<li>Common scenarios: IAM permissions, DNS records, initialization scripts</li>
-<li>Over-use of <code>depends_on</code> makes plans less efficient</li>
-</ul>
+<p>Both approaches order initial creation. Changing the object contents later does not rerun
+the instance's boot script.</p>
 <h3 id="sensitive-data-in-state">Sensitive Data in State<a class="headerlink" href="#sensitive-data-in-state" title="Permanent link">&para;</a></h3>
 <p><strong>Issue</strong>: Terraform state files contain all resource attributes in plaintext, exposing secrets.</p>
 <p><strong>Example</strong>:</p>
