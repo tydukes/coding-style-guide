@@ -1,7 +1,7 @@
 # Multi-stage build for coding style guide validator
 
 # Use the official multi-platform Terraform CLI for HCL formatting checks.
-FROM hashicorp/terraform:1.17.2 AS terraform-cli
+FROM hashicorp/terraform:1.17.3 AS terraform-cli
 
 # Install CLI npm production dependencies
 FROM node:26-slim AS cli-deps
@@ -16,7 +16,7 @@ RUN npm ci --omit=dev --ignore-scripts
 FROM ghcr.io/astral-sh/uv:0.13.8 AS uv-cli
 
 # Final image
-FROM python:3.15-slim AS base
+FROM python:3.15.3-slim AS base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \

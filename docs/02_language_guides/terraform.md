@@ -59,6 +59,19 @@ for backward compatibility and its exceptions. Review provider and module versio
 
 ---
 
+## Azure quickstart
+
+[AzureRM setup and cleanup](https://github.com/tydukes/coding-style-guide/tree/main/examples/terraform/azure-quickstart)
+
+```bash
+cd examples/terraform/azure-quickstart
+terraform init -lockfile=readonly
+terraform fmt -check
+terraform validate
+# Mocked plans check the resource group and virtual network without Azure credentials.
+terraform test -verbose
+```
+
 ## Quick Reference
 
 | **Category** | **Convention** | **Example** | **Notes** |
@@ -93,9 +106,19 @@ for backward compatibility and its exceptions. Review provider and module versio
 | Backend | Remote with locking | `backend "s3" { ... }` | Never local for teams |
 | Workspace | Environment isolation | `terraform workspace select prod` | Separate environments |
 
+### Checking the Examples
+
+CI extracts HCL blocks marked with `# runnable:` into temporary directories and checks each module.
+Other blocks illustrate individual patterns and may omit dependencies or show intentional errors.
+Run the same checks from the repository root with Terraform on your path and access to the provider registry:
+
+```bash
+python3 scripts/verify_terraform_examples.py
+```
+
 ### Quick Start Example
 
-Complete, production-ready configuration demonstrating all conventions:
+This AWS configuration illustrates the conventions together. Supply your own backend and user data template:
 
 ```hcl
 ## versions.tf - Terraform and provider version constraints
@@ -2003,7 +2026,7 @@ Breaking changes will be:
 
 Every module should document its contract in the README:
 
-```markdown
+````markdown
 # VPC Network Module
 
 ## Usage
@@ -2056,6 +2079,8 @@ Run tests:
 terraform test                    # Native tests
 cd tests && go test -v -timeout 30m  # Terratest
 ```
+
+````
 
 ### Test Coverage Requirements
 
@@ -7221,17 +7246,21 @@ repos:
 
 ## Complete Module Example
 
+Save the three runnable files together to validate the public subnet module.
+
 ```hcl
-## modules/vpc-network/main.tf
-"""
-@module vpc-network
-@description Production-grade VPC module with public/private subnets and NAT gateway
-@dependencies aws >= 5.0
-@version 1.2.0
-@author Tyler Dukes
-@last_updated 2025-10-28
-@terraform_version ~> 1.17.0
-"""
+# runnable: vpc-network/main.tf
+# @module vpc-network
+# @description VPC with public subnets and an internet gateway
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
 
 #----------------------------------------------------------------------
 ## VPC
@@ -7306,8 +7335,10 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
+```
+
 ```hcl
-## modules/vpc-network/variables.tf
+# runnable: vpc-network/variables.tf
 variable "project" {
   type        = string
   description = "Project name for resource naming"
@@ -7343,8 +7374,10 @@ variable "common_tags" {
   description = "Common tags to apply to all resources"
   default     = {}
 }
+```
+
 ```hcl
-## modules/vpc-network/outputs.tf
+# runnable: vpc-network/outputs.tf
 output "vpc_id" {
   description = "ID of the VPC"
   value       = aws_vpc.main.id
@@ -7365,10 +7398,6 @@ output "internet_gateway_id" {
   value       = aws_internet_gateway.main.id
 }
 ```
-
-<!-- markdownlint-disable MD040 -->
-```
-<!-- markdownlint-enable MD040 -->
 
 ---
 
@@ -12323,6 +12352,12 @@ output "composite_alarm_arn" {
 
 Complete ECS Fargate Service Module:
 
+Use the provider region for `aws_region`. For [ECS Exec](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html),
+grant the operator `ecs:ExecuteCommand` on the target cluster and tasks and `kms:GenerateDataKey`
+on the module key. Include `script` and `cat` in the container image for session logging.
+The task role decrypts session data. The regional CloudWatch Logs service uses the key only
+for the two named log groups.
+
 ```hcl
 ## modules/ecs-service/main.tf
 terraform {
@@ -12384,16 +12419,60 @@ resource "aws_ecs_cluster_capacity_providers" "main" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+
+locals {
+  account_id = data.aws_caller_identity.current.account_id
+  partition  = data.aws_partition.current.partition
+  log_prefix = "arn:${local.partition}:logs:${var.aws_region}:${local.account_id}:log-group:"
+  exec_log   = "/aws/ecs/${var.project}-${var.environment}/exec"
+  app_log    = "/aws/ecs/${var.project}-${var.environment}/${var.service_name}"
+}
+
 resource "aws_kms_key" "ecs" {
   description             = "KMS key for ECS cluster encryption"
   deletion_window_in_days = 30
   enable_key_rotation     = true
 
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "EnableAccountIAM"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:${local.partition}:iam::${local.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid    = "AllowRegionalLogs"
+        Effect = "Allow"
+        Principal = {
+          Service = "logs.${var.aws_region}.${data.aws_partition.current.dns_suffix}"
+        }
+        Action = [
+          "kms:Encrypt", "kms:Decrypt", "kms:ReEncrypt*",
+          "kms:GenerateDataKey*", "kms:DescribeKey"
+        ]
+        Resource = "*"
+        Condition = {
+          ArnEquals = {
+            "kms:EncryptionContext:aws:logs:arn" = [
+              "${local.log_prefix}${local.exec_log}",
+              "${local.log_prefix}${local.app_log}"
+            ]
+          }
+        }
+      }
+    ]
+  })
+
   tags = local.common_tags
 }
 
 resource "aws_cloudwatch_log_group" "ecs_exec" {
-  name              = "/aws/ecs/${var.project}-${var.environment}/exec"
+  name              = local.exec_log
   retention_in_days = 7
   kms_key_id        = aws_kms_key.ecs.arn
 
@@ -12401,7 +12480,7 @@ resource "aws_cloudwatch_log_group" "ecs_exec" {
 }
 
 resource "aws_cloudwatch_log_group" "application" {
-  name              = "/aws/ecs/${var.project}-${var.environment}/${var.service_name}"
+  name              = local.app_log
   retention_in_days = var.log_retention_days
   kms_key_id        = aws_kms_key.ecs.arn
 
@@ -12417,7 +12496,7 @@ resource "aws_ecs_task_definition" "app" {
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
 
-  container_definitions = jsonencode([
+  container_definitions = jsonencode(flatten([
     {
       name      = var.service_name
       image     = var.container_image
@@ -12502,8 +12581,8 @@ resource "aws_ecs_task_definition" "app" {
           }
         }
       }
-    ]...
-  ])
+    ]
+  ]))
 
   runtime_platform {
     operating_system_family = var.operating_system
@@ -12597,6 +12676,37 @@ resource "aws_iam_role" "task" {
   })
 
   tags = local.common_tags
+}
+
+resource "aws_iam_role_policy" "task_exec" {
+  count = var.enable_exec ? 1 : 0
+  name  = "${local.service_name}-ecs-exec"
+  role  = aws_iam_role.task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssmmessages:CreateControlChannel", "ssmmessages:CreateDataChannel",
+          "ssmmessages:OpenControlChannel", "ssmmessages:OpenDataChannel",
+          "logs:DescribeLogGroups"
+        ]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:DescribeLogStreams", "logs:PutLogEvents"]
+        Resource = [aws_cloudwatch_log_group.ecs_exec.arn, "${aws_cloudwatch_log_group.ecs_exec.arn}:*"]
+      },
+      {
+        Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = aws_kms_key.ecs.arn
+      }
+    ]
+  })
 }
 
 resource "aws_iam_role_policy" "task_custom" {
@@ -12707,7 +12817,8 @@ resource "aws_ecs_service" "app" {
   tags = local.common_tags
 
   depends_on = [
-    aws_iam_role_policy_attachment.execution_default
+    aws_iam_role_policy_attachment.execution_default,
+    aws_iam_role_policy.task_exec
   ]
 }
 
@@ -12878,12 +12989,12 @@ variable "health_check" {
 variable "sidecars" {
   description = "Sidecar container configurations"
   type = list(object({
-    name        = string
-    image       = string
-    essential   = bool
-    cpu         = number
-    memory      = number
-    ports       = list(object({
+    name      = string
+    image     = string
+    essential = bool
+    cpu       = number
+    memory    = number
+    ports = list(object({
       container_port = number
       protocol       = string
     }))
@@ -13140,6 +13251,88 @@ output "security_group_id" {
 output "log_group_name" {
   description = "CloudWatch log group name"
   value       = aws_cloudwatch_log_group.application.name
+}
+```
+
+Run `terraform init -backend=false` and `terraform test` in `modules/ecs-service` to check both
+container layouts and the generated policies without AWS credentials.
+
+```hcl
+## modules/ecs-service/ecs.tftest.hcl
+mock_provider "aws" {
+  override_during = plan
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/ecs/demo-test/exec" }
+  }
+  mock_resource "aws_kms_key" {
+    defaults = { arn = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000000" }
+  }
+  mock_data "aws_caller_identity" {
+    defaults = { account_id = "123456789012" }
+  }
+  mock_data "aws_partition" {
+    defaults = { partition = "aws", dns_suffix = "amazonaws.com" }
+  }
+}
+
+variables {
+  project         = "demo"
+  environment     = "test"
+  service_name    = "web"
+  aws_region      = "us-east-1"
+  vpc_id          = "vpc-0123456789abcdef0"
+  subnet_ids      = ["subnet-0123456789abcdef0"]
+  container_image = "nginx:alpine"
+}
+
+run "main_only" {
+  command = plan
+  assert {
+    condition = (
+      length(jsondecode(aws_ecs_task_definition.app.container_definitions)) == 1 &&
+      length(jsondecode(aws_ecs_task_definition.app.container_definitions)[0].dependsOn) == 0 &&
+      length(aws_iam_role_policy.task_exec) == 0
+    )
+    error_message = "Expect one independent container and no Exec grant."
+  }
+}
+
+run "with_sidecar" {
+  command = plan
+  variables {
+    enable_exec = true
+    sidecars = [{
+      name        = "proxy"
+      image       = "nginx:alpine"
+      essential   = false
+      cpu         = 32
+      memory      = 64
+      ports       = []
+      environment = {}
+      condition   = "START"
+    }]
+  }
+  assert {
+    condition = (
+      length(jsondecode(aws_ecs_task_definition.app.container_definitions)) == 2 &&
+      jsondecode(aws_ecs_task_definition.app.container_definitions)[1].name == "proxy" &&
+      jsondecode(aws_ecs_task_definition.app.container_definitions)[0].dependsOn[0].containerName == "proxy" &&
+      length(aws_iam_role_policy.task_exec) == 1
+    )
+    error_message = "Expect the web container to depend on the proxy and Exec to be enabled."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_iam_role_policy.task_exec[0].policy).Statement[2].Action == "kms:Decrypt" &&
+      jsondecode(aws_iam_role_policy.task_exec[0].policy).Statement[2].Resource == aws_kms_key.ecs.arn &&
+      jsondecode(aws_kms_key.ecs.policy).Statement[1].Principal.Service == "logs.us-east-1.amazonaws.com" &&
+      contains(
+        jsondecode(aws_kms_key.ecs.policy).Statement[1].Condition.ArnEquals["kms:EncryptionContext:aws:logs:arn"],
+        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/ecs/demo-test/exec"
+      )
+    )
+    error_message = "Check task decryption and the regional Logs encryption context."
+  }
 }
 ```
 
@@ -14697,6 +14890,7 @@ resource "aws_dynamodb_table" "terraform_locks" {
 Use validation blocks to ensure correct input:
 
 ```hcl
+# runnable: validation/variables.tf
 variable "environment" {
   description = "Environment name"
   type        = string
