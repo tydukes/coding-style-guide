@@ -93,9 +93,19 @@ for backward compatibility and its exceptions. Review provider and module versio
 | Backend | Remote with locking | `backend "s3" { ... }` | Never local for teams |
 | Workspace | Environment isolation | `terraform workspace select prod` | Separate environments |
 
+### Checking the Examples
+
+CI extracts HCL blocks marked with `# runnable:` into temporary directories and checks each module.
+Other blocks illustrate individual patterns and may omit dependencies or show intentional errors.
+Run the same checks from the repository root with Terraform on your path and access to the provider registry:
+
+```bash
+python3 scripts/verify_terraform_examples.py
+```
+
 ### Quick Start Example
 
-Complete, production-ready configuration demonstrating all conventions:
+This AWS configuration illustrates the conventions together. Supply your own backend and user data template:
 
 ```hcl
 ## versions.tf - Terraform and provider version constraints
@@ -2003,7 +2013,7 @@ Breaking changes will be:
 
 Every module should document its contract in the README:
 
-```markdown
+````markdown
 # VPC Network Module
 
 ## Usage
@@ -2056,6 +2066,8 @@ Run tests:
 terraform test                    # Native tests
 cd tests && go test -v -timeout 30m  # Terratest
 ```
+
+````
 
 ### Test Coverage Requirements
 
@@ -7221,17 +7233,21 @@ repos:
 
 ## Complete Module Example
 
+Save the three runnable files together to validate the public subnet module.
+
 ```hcl
-## modules/vpc-network/main.tf
-"""
-@module vpc-network
-@description Production-grade VPC module with public/private subnets and NAT gateway
-@dependencies aws >= 5.0
-@version 1.2.0
-@author Tyler Dukes
-@last_updated 2025-10-28
-@terraform_version ~> 1.17.0
-"""
+# runnable: vpc-network/main.tf
+# @module vpc-network
+# @description VPC with public subnets and an internet gateway
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
 
 #----------------------------------------------------------------------
 ## VPC
@@ -7306,8 +7322,10 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
+```
+
 ```hcl
-## modules/vpc-network/variables.tf
+# runnable: vpc-network/variables.tf
 variable "project" {
   type        = string
   description = "Project name for resource naming"
@@ -7343,8 +7361,10 @@ variable "common_tags" {
   description = "Common tags to apply to all resources"
   default     = {}
 }
+```
+
 ```hcl
-## modules/vpc-network/outputs.tf
+# runnable: vpc-network/outputs.tf
 output "vpc_id" {
   description = "ID of the VPC"
   value       = aws_vpc.main.id
@@ -7365,10 +7385,6 @@ output "internet_gateway_id" {
   value       = aws_internet_gateway.main.id
 }
 ```
-
-<!-- markdownlint-disable MD040 -->
-```
-<!-- markdownlint-enable MD040 -->
 
 ---
 
@@ -14697,6 +14713,7 @@ resource "aws_dynamodb_table" "terraform_locks" {
 Use validation blocks to ensure correct input:
 
 ```hcl
+# runnable: validation/variables.tf
 variable "environment" {
   description = "Environment name"
   type        = string
