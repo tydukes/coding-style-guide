@@ -1892,10 +1892,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#terratest-go-based-testing" class="md-nav__link">
+  <a href="#terratest-go-based-integration-testing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Terratest (Go-based Testing)
+        Terratest (Go-based Integration Testing)
       
     </span>
   </a>
@@ -9308,10 +9308,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#terratest-go-based-testing" class="md-nav__link">
+  <a href="#terratest-go-based-integration-testing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Terratest (Go-based Testing)
+        Terratest (Go-based Integration Testing)
       
     </span>
   </a>
@@ -12339,42 +12339,52 @@ terraform<span class="w"> </span>workspace<span class="w"> </span>show
 <hr />
 <h2 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">&para;</a></h2>
 <h3 id="native-terraform-testing">Native Terraform Testing<a class="headerlink" href="#native-terraform-testing" title="Permanent link">&para;</a></h3>
-<p>Use Terraform's built-in testing framework:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">## tests/vpc_validation.tftest.hcl</span>
+<p>Save this test beside the three files in the <a href="#complete-module-example">complete module example</a>.
+The mock uses the installed AWS provider schema. Both plans run without AWS credentials.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># runnable: vpc-network/vpc_validation.tftest.hcl</span>
+<span class="err">mock_provider</span><span class="w"> </span><span class="s2">"aws"</span><span class="w"> </span><span class="p">{}</span>
+
 <span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">vpc_cidr_block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"10.0.0.0/16"</span>
-<span class="w">  </span><span class="na">environment</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s2">"test"</span>
-<span class="w">  </span><span class="na">project</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="s2">"myapp"</span>
+<span class="w">  </span><span class="na">vpc_cidr_block</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="s2">"10.0.0.0/16"</span>
+<span class="w">  </span><span class="na">environment</span><span class="w">        </span><span class="o">=</span><span class="w"> </span><span class="s2">"dev"</span>
+<span class="w">  </span><span class="na">project</span><span class="w">            </span><span class="o">=</span><span class="w"> </span><span class="s2">"myapp"</span>
+<span class="w">  </span><span class="na">availability_zones</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"us-east-1a", "us-east-1b"</span><span class="p">]</span>
 <span class="p">}</span>
 
 <span class="err">run</span><span class="w"> </span><span class="s2">"validate_vpc_creation"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">apply</span>
+<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
 
 <span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.cidr_block</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="s2">"10.0.0.0/16"</span>
+<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.cidr_block</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="nv">var.vpc_cidr_block</span>
 <span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"VPC CIDR block does not match expected value"</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.enable_dns_hostnames</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="no">true</span>
+<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nv">aws_vpc.main.enable_dns_hostnames</span>
 <span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"DNS hostnames must be enabled"</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-
-<span class="err">run</span><span class="w"> </span><span class="s2">"validate_subnet_count"</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
 
 <span class="w">  </span><span class="nb">assert</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_subnet.public</span><span class="p">)</span><span class="w"> </span><span class="err">&gt;</span><span class="p">=</span><span class="w"> </span><span class="m">2</span>
-<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Must create at least 2 public subnets"</span>
+<span class="w">    </span><span class="na">condition</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">aws_subnet.public</span><span class="p">)</span><span class="w"> </span><span class="p">==</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="nv">var.availability_zones</span><span class="p">)</span>
+<span class="w">    </span><span class="na">error_message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Expected one public subnet per availability zone"</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
+
+<span class="err">run</span><span class="w"> </span><span class="s2">"reject_unknown_environment"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="na">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">plan</span>
+
+<span class="w">  </span><span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="na">environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"unknown"</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="na">expect_failures</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nv">var.environment</span><span class="p">]</span>
+<span class="p">}</span>
 </code></pre></div>
-<p>Run tests:</p>
-<div class="highlight"><pre><span></span><code>terraform<span class="w"> </span><span class="nb">test</span>
-terraform<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-verbose
+<p>From the module directory, initialize dependencies before testing. Restrict discovery to the mock suite.</p>
+<div class="highlight"><pre><span></span><code>terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-input<span class="o">=</span><span class="nb">false</span>
+terraform<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-filter<span class="o">=</span>vpc_validation.tftest.hcl<span class="w"> </span>-junit-xml<span class="o">=</span>test-results.xml
 </code></pre></div>
-<h3 id="terratest-go-based-testing">Terratest (Go-based Testing)<a class="headerlink" href="#terratest-go-based-testing" title="Permanent link">&para;</a></h3>
+<h3 id="terratest-go-based-integration-testing">Terratest (Go-based Integration Testing)<a class="headerlink" href="#terratest-go-based-integration-testing" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="c1">// tests/vpc_test.go</span>
 <span class="kn">package</span><span class="w"> </span><span class="nx">test</span>
 
@@ -12440,6 +12450,7 @@ go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-v
 terraform<span class="w"> </span>fmt<span class="w"> </span>-check<span class="w"> </span>-recursive
 
 <span class="c1"># Terraform validation</span>
+terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-input<span class="o">=</span><span class="nb">false</span>
 terraform<span class="w"> </span>validate
 
 <span class="c1"># TFLint for best practices</span>
@@ -12487,52 +12498,18 @@ checkov<span class="w"> </span>-d<span class="w"> </span>.
 <span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aquasecurity/tfsec-action@v1.0.0</span>
 </code></pre></div>
 <h4 id="tier-2-unit-tests-module-level-run-on-pr">Tier 2: Unit Tests (Module-Level, Run on PR)<a class="headerlink" href="#tier-2-unit-tests-module-level-run-on-pr" title="Permanent link">&para;</a></h4>
-<p>Test individual modules in isolation using Terratest or native Terraform tests:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">// tests/unit/s3_bucket_test.go</span>
-<span class="kn">package</span><span class="w"> </span><span class="nx">test</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="p">(</span>
-<span class="w">    </span><span class="s">"testing"</span>
-<span class="w">    </span><span class="s">"github.com/gruntwork-io/terratest/modules/terraform"</span>
-<span class="w">    </span><span class="s">"github.com/stretchr/testify/assert"</span>
-<span class="p">)</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">TestS3BucketModule</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="nx">t</span><span class="p">.</span><span class="nx">Parallel</span><span class="p">()</span>
-
-<span class="w">    </span><span class="nx">terraformOptions</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Options</span><span class="p">{</span>
-<span class="w">        </span><span class="nx">TerraformDir</span><span class="p">:</span><span class="w"> </span><span class="s">"../../modules/s3-bucket"</span><span class="p">,</span>
-<span class="w">        </span><span class="nx">Vars</span><span class="p">:</span><span class="w"> </span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kd">interface</span><span class="p">{}{</span>
-<span class="w">            </span><span class="s">"bucket_name"</span><span class="p">:</span><span class="w"> </span><span class="s">"test-bucket-12345"</span><span class="p">,</span>
-<span class="w">            </span><span class="s">"environment"</span><span class="p">:</span><span class="w"> </span><span class="s">"test"</span><span class="p">,</span>
-<span class="w">            </span><span class="s">"versioning_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w">        </span><span class="p">},</span>
-<span class="w">        </span><span class="nx">NoColor</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<span class="w">    </span><span class="p">}</span>
-
-<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Destroy</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
-
-<span class="w">    </span><span class="c1">// Test Plan</span>
-<span class="w">    </span><span class="nx">planExitCode</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">InitAndPlanWithExitCode</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
-<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Equal</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nx">planExitCode</span><span class="p">,</span><span class="w"> </span><span class="s">"Plan should succeed"</span><span class="p">)</span>
-
-<span class="w">    </span><span class="c1">// Test Apply</span>
-<span class="w">    </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Apply</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
-
-<span class="w">    </span><span class="c1">// Validate Outputs</span>
-<span class="w">    </span><span class="nx">bucketName</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"bucket_name"</span><span class="p">)</span>
-<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Equal</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="s">"test-bucket-12345"</span><span class="p">,</span><span class="w"> </span><span class="nx">bucketName</span><span class="p">)</span>
-
-<span class="w">    </span><span class="nx">bucketArn</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"bucket_arn"</span><span class="p">)</span>
-<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Contains</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">bucketArn</span><span class="p">,</span><span class="w"> </span><span class="s">"arn:aws:s3:::test-bucket-12345"</span><span class="p">)</span>
-
-<span class="w">    </span><span class="c1">// Validate versioning is enabled</span>
-<span class="w">    </span><span class="nx">versioning</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"versioning_enabled"</span><span class="p">)</span>
-<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Equal</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="s">"true"</span><span class="p">,</span><span class="w"> </span><span class="nx">versioning</span><span class="p">)</span>
-<span class="p">}</span>
-</code></pre></div>
+<p>Use native mocks for module behavior and plain Go tests for local helper code.
+Keep the default Terraform test directory and module root free of live suites.</p>
 <p><strong>Native Terraform Unit Tests</strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># tests/s3_bucket.tftest.hcl</span>
+<span class="err">mock_provider</span><span class="w"> </span><span class="s2">"aws"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="err">mock_resource</span><span class="w"> </span><span class="s2">"aws_s3_bucket"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nb">defaults</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="na">arn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"arn:aws:s3:::test-bucket-12345"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
 <span class="nb">variables</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="na">bucket_name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test-bucket-12345"</span>
 <span class="w">  </span><span class="na">environment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test"</span>
@@ -12577,6 +12554,56 @@ checkov<span class="w"> </span>-d<span class="w"> </span>.
 <span class="p">}</span>
 </code></pre></div>
 <h4 id="tier-3-integration-tests-full-stack-run-nightlypre-release">Tier 3: Integration Tests (Full Stack, Run Nightly/Pre-Release)<a class="headerlink" href="#tier-3-integration-tests-full-stack-run-nightlypre-release" title="Permanent link">&para;</a></h4>
+<p>Run Terratest apply and destroy only in an isolated integration account with a protected runner.
+Set <code>TEST_BUCKET_NAME</code> to an available, globally unique bucket name for each run.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// tests/integration/s3_bucket_test.go</span>
+<span class="kn">package</span><span class="w"> </span><span class="nx">test</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="s">"os"</span>
+<span class="w">    </span><span class="s">"testing"</span>
+<span class="w">    </span><span class="s">"github.com/gruntwork-io/terratest/modules/terraform"</span>
+<span class="w">    </span><span class="s">"github.com/stretchr/testify/assert"</span>
+<span class="p">)</span>
+
+<span class="kd">func</span><span class="w"> </span><span class="nx">TestS3BucketModule</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">t</span><span class="p">.</span><span class="nx">Parallel</span><span class="p">()</span>
+<span class="w">    </span><span class="nx">name</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">os</span><span class="p">.</span><span class="nx">Getenv</span><span class="p">(</span><span class="s">"TEST_BUCKET_NAME"</span><span class="p">)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">""</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">t</span><span class="p">.</span><span class="nx">Fatal</span><span class="p">(</span><span class="s">"Set TEST_BUCKET_NAME before running integration tests"</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">terraformOptions</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Options</span><span class="p">{</span>
+<span class="w">        </span><span class="nx">TerraformDir</span><span class="p">:</span><span class="w"> </span><span class="s">"../../modules/s3-bucket"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">Vars</span><span class="p">:</span><span class="w"> </span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kd">interface</span><span class="p">{}{</span>
+<span class="w">            </span><span class="s">"bucket_name"</span><span class="p">:</span><span class="w"> </span><span class="nx">name</span><span class="p">,</span>
+<span class="w">            </span><span class="s">"environment"</span><span class="p">:</span><span class="w"> </span><span class="s">"test"</span><span class="p">,</span>
+<span class="w">            </span><span class="s">"versioning_enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">NoColor</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Destroy</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// Test Plan</span>
+<span class="w">    </span><span class="nx">planExitCode</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">InitAndPlanWithExitCode</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Contains</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="p">[]</span><span class="kt">int</span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="nx">planExitCode</span><span class="p">,</span><span class="w"> </span><span class="s">"Plan should succeed"</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// Test Apply</span>
+<span class="w">    </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Apply</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// Validate Outputs</span>
+<span class="w">    </span><span class="nx">bucketName</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"bucket_name"</span><span class="p">)</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Equal</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">bucketName</span><span class="p">)</span>
+
+<span class="w">    </span><span class="nx">bucketArn</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"bucket_arn"</span><span class="p">)</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Contains</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">bucketArn</span><span class="p">,</span><span class="w"> </span><span class="s">"arn:aws:s3:::"</span><span class="o">+</span><span class="nx">name</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// Validate versioning is enabled</span>
+<span class="w">    </span><span class="nx">versioning</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">terraform</span><span class="p">.</span><span class="nx">Output</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">terraformOptions</span><span class="p">,</span><span class="w"> </span><span class="s">"versioning_enabled"</span><span class="p">)</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">Equal</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="s">"true"</span><span class="p">,</span><span class="w"> </span><span class="nx">versioning</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
 <p>Test complete infrastructure stacks in isolated environments:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// tests/integration/full_stack_test.go</span>
 <span class="kn">package</span><span class="w"> </span><span class="nx">test</span>
@@ -12733,8 +12760,10 @@ This module is tested with:
 Run tests:
 
 <span class="sb">```bash</span>
-terraform<span class="w"> </span><span class="nb">test</span><span class="w">                    </span><span class="c1"># Native tests</span>
-<span class="nb">cd</span><span class="w"> </span>tests<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-v<span class="w"> </span>-timeout<span class="w"> </span>30m<span class="w">  </span><span class="c1"># Terratest</span>
+terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-input<span class="o">=</span><span class="nb">false</span>
+terraform<span class="w"> </span><span class="nb">test</span><span class="w">                    </span><span class="c1"># Mocked native tests</span>
+<span class="c1"># In the protected integration job only</span>
+go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-v<span class="w"> </span>-timeout<span class="w"> </span>30m<span class="w"> </span>./tests/integration/...
 <span class="sb">```</span>
 </code></pre></div>
 <h3 id="test-coverage-requirements">Test Coverage Requirements<a class="headerlink" href="#test-coverage-requirements" title="Permanent link">&para;</a></h3>
@@ -12762,16 +12791,16 @@ terraform<span class="w"> </span><span class="nb">test</span><span class="w">   
 <li>[ ] <strong>Idempotency Test</strong>: Multiple applies produce no changes</li>
 </ul>
 <h4 id="coverage-reporting">Coverage Reporting<a class="headerlink" href="#coverage-reporting" title="Permanent link">&para;</a></h4>
-<p>Generate and track coverage reports:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Generate test coverage report</span>
-go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-v<span class="w"> </span>-coverprofile<span class="o">=</span>coverage.out<span class="w"> </span>./...
-go<span class="w"> </span>tool<span class="w"> </span>cover<span class="w"> </span>-html<span class="o">=</span>coverage.out<span class="w"> </span>-o<span class="w"> </span>coverage.html
-
-<span class="c1"># Terraform test coverage</span>
-terraform<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-json<span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>test-results.json
-
-<span class="c1"># Parse results for CI/CD</span>
-jq<span class="w"> </span><span class="s1">'.test_results[] | select(.status != "pass")'</span><span class="w"> </span>test-results.json
+<p>Terraform reports test outcomes. Go coverage measures statements in Go helper packages.
+Neither metric measures HCL line coverage. Use the checklist above for Terraform behavior.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Run from the module root in Bash with jq installed.</span>
+<span class="nb">set</span><span class="w"> </span>-euo<span class="w"> </span>pipefail
+terraform<span class="w"> </span>init<span class="w"> </span>-backend<span class="o">=</span><span class="nb">false</span><span class="w"> </span>-input<span class="o">=</span><span class="nb">false</span>
+<span class="nv">status</span><span class="o">=</span><span class="m">0</span>
+terraform<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-json<span class="w"> </span>-junit-xml<span class="o">=</span>test-results.xml<span class="w"> </span>&gt;<span class="w"> </span>test-events.jsonl<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nv">status</span><span class="o">=</span><span class="nv">$?</span>
+jq<span class="w"> </span><span class="s1">'select(.type == "diagnostic") | .diagnostic'</span><span class="w"> </span>test-events.jsonl<span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
+jq<span class="w"> </span>-e<span class="w"> </span><span class="s1">'select(.type == "test_summary") | .test_summary'</span><span class="w"> </span>test-events.jsonl<span class="w"> </span>&gt;<span class="w"> </span>test-results.json
+<span class="nb">exit</span><span class="w"> </span><span class="s2">"</span><span class="nv">$status</span><span class="s2">"</span>
 </code></pre></div>
 <h3 id="cicd-integration">CI/CD Integration<a class="headerlink" href="#cicd-integration" title="Permanent link">&para;</a></h3>
 <h4 id="pre-commit-hooks">Pre-Commit Hooks<a class="headerlink" href="#pre-commit-hooks" title="Permanent link">&para;</a></h4>
@@ -12799,7 +12828,9 @@ pre-commit<span class="w"> </span>install
 pre-commit<span class="w"> </span>run<span class="w"> </span>--all-files
 </code></pre></div>
 <h4 id="github-actions-cicd-pipeline">GitHub Actions CI/CD Pipeline<a class="headerlink" href="#github-actions-cicd-pipeline" title="Permanent link">&para;</a></h4>
-<p>Complete testing pipeline with tiered approach:</p>
+<p>The pipeline examples assume a Terraform module at the repository root with mocked native tests.
+For the Go jobs, use a root <code>go.mod</code>, helper packages and tests in <code>tests/unit</code>, and cloud tests in
+<code>tests/integration</code>. The protected integration runner must provide sandbox access and Terraform.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># .github/workflows/terraform-ci.yml</span>
 <span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Terraform CI/CD</span>
 
@@ -12862,88 +12893,63 @@ pre-commit<span class="w"> </span>run<span class="w"> </span>--all-files
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/setup-terraform@v3</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">terraform_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ env.TF_VERSION }}</span>
+<span class="w">          </span><span class="nt">terraform_wrapper</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run Terraform Tests</span>
-<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/setup-go@v5</span>
-<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">go-version</span><span class="p">:</span><span class="w"> </span><span class="s">'1.21'</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run Terratest Unit Tests</span>
 <span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<span class="w">          </span><span class="no">cd tests/unit</span>
-<span class="w">          </span><span class="no">go test -v -timeout 20m -parallel 4</span>
-<span class="w">        </span><span class="nt">env</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">AWS_DEFAULT_REGION</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
+<span class="w">          </span><span class="no">terraform init -backend=false -input=false</span>
+<span class="w">          </span><span class="no">terraform test -json -junit-xml=test-results.xml &gt; test-events.jsonl</span>
+
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload native reports</span>
+<span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always()</span>
+<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v7</span>
+<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">native-test-results</span>
+<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">            </span><span class="no">test-results.xml</span>
+<span class="w">            </span><span class="no">test-events.jsonl</span>
+
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/setup-go@v6</span>
+<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">go-version</span><span class="p">:</span><span class="w"> </span><span class="s">'1.26'</span>
+
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run local Go tests</span>
+<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -timeout 20m ./tests/unit/...</span>
 
 <span class="w">  </span><span class="c1"># Tier 3: Integration Tests (only on main branch)</span>
 <span class="w">  </span><span class="nt">integration-tests</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Integration Tests</span>
 <span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
 <span class="w">    </span><span class="nt">needs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unit-tests</span>
-<span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.ref == 'refs/heads/main'</span>
+<span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'</span>
+<span class="w">    </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration</span>
+<span class="w">    </span><span class="nt">permissions</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">read</span>
+<span class="w">      </span><span class="nt">id-token</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">write</span>
 <span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v4</span>
-
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/setup-terraform@v3</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">terraform_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ env.TF_VERSION }}</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/setup-go@v5</span>
+<span class="w">          </span><span class="nt">terraform_wrapper</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/setup-go@v6</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">go-version</span><span class="p">:</span><span class="w"> </span><span class="s">'1.21'</span>
-
+<span class="w">          </span><span class="nt">go-version</span><span class="p">:</span><span class="w"> </span><span class="s">'1.26'</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aws-actions/configure-aws-credentials@v4</span>
+<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">role-to-assume</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.AWS_TEST_ROLE }}</span>
+<span class="w">          </span><span class="nt">aws-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run Integration Tests</span>
-<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<span class="w">          </span><span class="no">cd tests/integration</span>
-<span class="w">          </span><span class="no">go test -v -timeout 60m</span>
 <span class="w">        </span><span class="nt">env</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">AWS_ACCESS_KEY_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.AWS_ACCESS_KEY_ID }}</span>
-<span class="w">          </span><span class="nt">AWS_SECRET_ACCESS_KEY</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.AWS_SECRET_ACCESS_KEY }}</span>
-<span class="w">          </span><span class="nt">AWS_DEFAULT_REGION</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
+<span class="w">          </span><span class="nt">TEST_BUCKET_NAME</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ci-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}</span>
+<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -json -timeout 60m ./tests/integration/... &gt; integration.jsonl</span>
 
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload Test Results</span>
 <span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always()</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v4</span>
+<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v7</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration-test-results</span>
-<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/integration/test-results.json</span>
-
-<span class="w">  </span><span class="c1"># Generate Test Report</span>
-<span class="w">  </span><span class="nt">test-report</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Generate Test Report</span>
-<span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
-<span class="w">    </span><span class="nt">needs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">static-analysis</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unit-tests</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always()</span>
-<span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v4</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Download Test Results</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/download-artifact@v4</span>
-<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">pattern</span><span class="p">:</span><span class="w"> </span><span class="s">'*-test-results'</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Generate Report</span>
-<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<span class="w">          </span><span class="no">echo "# Test Results" &gt; test-report.md</span>
-<span class="w">          </span><span class="no">echo "## Summary" &gt;&gt; test-report.md</span>
-<span class="w">          </span><span class="no">echo "- Static Analysis: ${{ needs.static-analysis.result }}" &gt;&gt; test-report.md</span>
-<span class="w">          </span><span class="no">echo "- Unit Tests: ${{ needs.unit-tests.result }}" &gt;&gt; test-report.md</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Comment PR</span>
-<span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.event_name == 'pull_request'</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/github-script@v7</span>
-<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">script</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<span class="w">            </span><span class="no">const fs = require('fs');</span>
-<span class="w">            </span><span class="no">const report = fs.readFileSync('test-report.md', 'utf8');</span>
-<span class="w">            </span><span class="no">github.rest.issues.createComment({</span>
-<span class="w">              </span><span class="no">issue_number: context.issue.number,</span>
-<span class="w">              </span><span class="no">owner: context.repo.owner,</span>
-<span class="w">              </span><span class="no">repo: context.repo.repo,</span>
-<span class="w">              </span><span class="no">body: report</span>
-<span class="w">            </span><span class="no">});</span>
+<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration.jsonl</span>
 </code></pre></div>
 <h4 id="gitlab-ci-pipeline">GitLab CI Pipeline<a class="headerlink" href="#gitlab-ci-pipeline" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><span class="c1"># .gitlab-ci.yml</span>
@@ -12959,7 +12965,9 @@ pre-commit<span class="w"> </span>run<span class="w"> </span>--all-files
 <span class="c1"># Tier 1: Static Analysis</span>
 <span class="nt">terraform-validate</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">validate</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/terraform:$TF_VERSION</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/terraform:$TF_VERSION</span>
+<span class="w">    </span><span class="nt">entrypoint</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">""</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform fmt -check -recursive</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform init -backend=false</span>
@@ -12967,61 +12975,75 @@ pre-commit<span class="w"> </span>run<span class="w"> </span>--all-files
 
 <span class="nt">tflint</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">validate</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/terraform-linters/tflint:latest</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/terraform-linters/tflint:latest</span>
+<span class="w">    </span><span class="nt">entrypoint</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">""</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tflint --recursive</span>
 
 <span class="nt">tfsec</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">validate</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aquasec/tfsec:latest</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aquasec/tfsec:latest</span>
+<span class="w">    </span><span class="nt">entrypoint</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">""</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tfsec . --soft-fail=false</span>
 
 <span class="c1"># Tier 2: Unit Tests</span>
 <span class="nt">terraform-test</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-unit</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/terraform:$TF_VERSION</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/terraform:$TF_VERSION</span>
+<span class="w">    </span><span class="nt">entrypoint</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">""</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform init -backend=false -input=false</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test -json -junit-xml=test-results.xml &gt; test-events.jsonl</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
+<span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-events.jsonl</span>
 <span class="w">    </span><span class="nt">reports</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">junit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-results.xml</span>
 
-<span class="nt">terratest-unit</span><span class="p">:</span>
+<span class="nt">go-unit</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-unit</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.24</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.26-alpine</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cd tests/unit</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -v -timeout 20m ./... | tee test-output.log</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -timeout 20m -coverprofile=coverage.out ./tests/unit/...</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go tool cover -func=coverage.out</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/unit/test-output.log</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coverage.out</span>
 
-<span class="c1"># Tier 3: Integration Tests</span>
+<span class="c1"># Tier 3: Protected shell runner with Go, Terraform and sandbox credentials</span>
 <span class="nt">terratest-integration</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-integration</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.24</span>
-<span class="w">  </span><span class="nt">only</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tags</span>
+<span class="w">  </span><span class="nt">tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">integration</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration</span>
+<span class="w">  </span><span class="nt">rules</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="s">'$CI_COMMIT_BRANCH</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">$CI_DEFAULT_BRANCH</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">$CI_COMMIT_REF_PROTECTED</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">"true"'</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cd tests/integration</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -v -timeout 60m ./...</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">export TEST_BUCKET_NAME="ci-${CI_PROJECT_ID}-${CI_PIPELINE_ID}-${CI_JOB_ID}"</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -json -timeout 60m ./tests/integration/... &gt; integration.jsonl</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
 <span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/integration/test-results.json</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration.jsonl</span>
 
-<span class="c1"># Generate Coverage Report</span>
 <span class="nt">test-coverage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">report</span>
-<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.24</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.26-alpine</span>
+<span class="w">  </span><span class="nt">needs</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">job</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go-unit</span>
+<span class="w">      </span><span class="nt">artifacts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -coverprofile=coverage.out ./...</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go tool cover -html=coverage.out -o coverage.html</span>
-<span class="w">  </span><span class="nt">coverage</span><span class="p">:</span><span class="w"> </span><span class="s">'/coverage:</span><span class="nv"> </span><span class="s">\d+.\d+%</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">statements/'</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go run github.com/boumenot/gocover-cobertura@v1.6.0 &lt; coverage.out &gt; coverage.xml</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test -s coverage.xml</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coverage.html</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coverage.xml</span>
 <span class="w">    </span><span class="nt">reports</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">coverage_report</span><span class="p">:</span>
 <span class="w">        </span><span class="nt">coverage_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cobertura</span>
@@ -13119,34 +13141,21 @@ gh<span class="w"> </span>api<span class="w"> </span>repos/:owner/:repo/deployme
 <span class="w">  </span>-f<span class="w"> </span><span class="nv">description</span><span class="o">=</span><span class="s2">"All tests passed"</span>
 </code></pre></div>
 <h4 id="coverage-metrics-collection">Coverage Metrics Collection<a class="headerlink" href="#coverage-metrics-collection" title="Permanent link">&para;</a></h4>
-<p>Track test coverage over time:</p>
-<div class="highlight"><pre><span></span><code><span class="ch">#!/bin/bash</span>
-<span class="c1"># scripts/collect-coverage.sh</span>
+<p>Run this collector in the repository root after downloading <code>test-events.jsonl</code> and <code>coverage.out</code>.
+It reads the final summary event once, including errors and skips. Missing summaries fail the job.</p>
+<div class="highlight"><pre><span></span><code><span class="ch">#!/usr/bin/env bash</span>
+<span class="nb">set</span><span class="w"> </span>-euo<span class="w"> </span>pipefail
 
-<span class="c1"># Run tests with coverage</span>
-terraform<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-json<span class="w"> </span>&gt;<span class="w"> </span>test-results.json
-<span class="nb">cd</span><span class="w"> </span>tests<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>go<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-coverprofile<span class="o">=</span>coverage.out<span class="w"> </span>./...<span class="w"> </span>-json<span class="w"> </span>&gt;<span class="w"> </span>go-test-results.json
-
-<span class="c1"># Parse coverage</span>
-<span class="nv">COVERAGE</span><span class="o">=</span><span class="k">$(</span>go<span class="w"> </span>tool<span class="w"> </span>cover<span class="w"> </span>-func<span class="o">=</span>coverage.out<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>total<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'{print $3}'</span><span class="k">)</span>
-
-<span class="c1"># Store metrics</span>
-cat<span class="w"> </span>&gt;<span class="w"> </span>coverage-metrics.json<span class="w"> </span><span class="s">&lt;&lt;EOF</span>
-<span class="s">{</span>
-<span class="s">  "timestamp": "$(date -Iseconds)",</span>
-<span class="s">  "terraform_tests": {</span>
-<span class="s">    "total": $(jq '.test_results | length' test-results.json),</span>
-<span class="s">    "passed": $(jq '[.test_results[] | select(.status == "pass")] | length' test-results.json)</span>
-<span class="s">  },</span>
-<span class="s">  "go_tests": {</span>
-<span class="s">    "coverage": "$COVERAGE"</span>
-<span class="s">  }</span>
-<span class="s">}</span>
-<span class="s">EOF</span>
-
-<span class="c1"># Push to metrics system</span>
-curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://metrics.example.com/coverage<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span>@coverage-metrics.json
+<span class="nv">go_coverage</span><span class="o">=</span><span class="k">$(</span>go<span class="w"> </span>tool<span class="w"> </span>cover<span class="w"> </span>-func<span class="o">=</span>coverage.out<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$1 == "total:" {print $3}'</span><span class="k">)</span>
+<span class="nb">test</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">"</span><span class="nv">$go_coverage</span><span class="s2">"</span>
+jq<span class="w"> </span>-e<span class="w"> </span>--arg<span class="w"> </span>coverage<span class="w"> </span><span class="s2">"</span><span class="nv">$go_coverage</span><span class="s2">"</span><span class="w"> </span><span class="s1">'</span>
+<span class="s1">  select(.type == "test_summary") | .test_summary |</span>
+<span class="s1">  {</span>
+<span class="s1">    timestamp: (now | todate),</span>
+<span class="s1">    terraform_tests: (. + {total: (.passed + .failed + .errored + .skipped)}),</span>
+<span class="s1">    go_tests: {statement_coverage: $coverage}</span>
+<span class="s1">  }</span>
+<span class="s1">'</span><span class="w"> </span>test-events.jsonl<span class="w"> </span>&gt;<span class="w"> </span>coverage-metrics.json
 </code></pre></div>
 <hr />
 <h2 id="security-best-practices">Security Best Practices<a class="headerlink" href="#security-best-practices" title="Permanent link">&para;</a></h2>
@@ -20551,28 +20560,27 @@ tests ensure infrastructure meets security, cost, and compliance requirements be
 <span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/setup-terraform@v3</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">terraform_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ env.TF_VERSION }}</span>
+<span class="w">          </span><span class="nt">terraform_wrapper</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Configure AWS Credentials</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aws-actions/configure-aws-credentials@v4</span>
-<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">role-to-assume</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.AWS_TEST_ROLE }}</span>
-<span class="w">          </span><span class="nt">aws-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Terraform Init</span>
-<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform init</span>
-
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run Terraform Tests</span>
-<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test -verbose</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Run mocked Terraform tests</span>
+<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">terraform init -backend=false -input=false</span>
+<span class="w">          </span><span class="no">terraform test -junit-xml=test-results.xml</span>
 
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload Test Results</span>
 <span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always()</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v4</span>
+<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v7</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform-test-results</span>
-<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/</span>
+<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-results.xml</span>
 
 <span class="w">  </span><span class="nt">terratest</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Terratest Integration</span>
+<span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'</span>
+<span class="w">    </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration</span>
+<span class="w">    </span><span class="nt">permissions</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">read</span>
+<span class="w">      </span><span class="nt">id-token</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">write</span>
 <span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
 <span class="w">    </span><span class="nt">needs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">validate</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
@@ -20605,14 +20613,14 @@ tests ensure infrastructure meets security, cost, and compliance requirements be
 <span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <span class="w">          </span><span class="no">go test -v -timeout 60m -parallel 10 \</span>
 <span class="w">            </span><span class="no">-run TestVPC \</span>
-<span class="w">            </span><span class="no">-json &gt; test-results.json</span>
+<span class="w">            </span><span class="no">-json &gt; test-events.jsonl</span>
 
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload Terratest Results</span>
 <span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always()</span>
-<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v4</span>
+<span class="w">        </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v7</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terratest-results</span>
-<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/test-results.json</span>
+<span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/test-events.jsonl</span>
 
 <span class="w">  </span><span class="nt">apply-dev</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Apply to Dev</span>
@@ -20869,13 +20877,16 @@ tests ensure infrastructure meets security, cost, and compliance requirements be
 <span class="w">  </span><span class="nt">allow_failure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 
 <span class="nt">terraform-test</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">.terraform_base</span>
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">hashicorp/terraform:$TF_VERSION</span>
+<span class="w">    </span><span class="nt">entrypoint</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">""</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test -verbose</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform init -backend=false -input=false</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">terraform test -junit-xml=test-results.xml</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/</span>
+<span class="w">    </span><span class="nt">reports</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">junit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test-results.xml</span>
 <span class="w">    </span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
 <span class="w">    </span><span class="nt">expire_in</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7 days</span>
 <span class="w">  </span><span class="nt">rules</span><span class="p">:</span>
@@ -20884,6 +20895,7 @@ tests ensure infrastructure meets security, cost, and compliance requirements be
 
 <span class="nt">terratest</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test</span>
+<span class="w">  </span><span class="nt">environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">integration</span>
 <span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">golang:1.24</span>
 <span class="w">  </span><span class="nt">before_script</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apt-get update &amp;&amp; apt-get install -y wget unzip</span>
@@ -20891,17 +20903,14 @@ tests ensure infrastructure meets security, cost, and compliance requirements be
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unzip terraform_${TF_VERSION}_linux_amd64.zip -d /usr/local/bin/</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cd tests &amp;&amp; go mod download</span>
 <span class="w">  </span><span class="nt">script</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -v -timeout 60m -parallel 10 -json &gt; test-results.json</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">go test -v -timeout 60m -parallel 10 -json &gt; test-events.jsonl</span>
 <span class="w">  </span><span class="nt">artifacts</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">paths</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/test-results.json</span>
-<span class="w">    </span><span class="nt">reports</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">junit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/test-results.json</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tests/test-events.jsonl</span>
 <span class="w">    </span><span class="nt">when</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">always</span>
 <span class="w">    </span><span class="nt">expire_in</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7 days</span>
 <span class="w">  </span><span class="nt">rules</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">$CI_MERGE_REQUEST_IID</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="s">'$CI_COMMIT_BRANCH</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">$CI_DEFAULT_BRANCH</span><span class="nv"> </span><span class="s">&amp;&amp;</span><span class="nv"> </span><span class="s">$CI_COMMIT_REF_PROTECTED</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">"true"'</span>
 <span class="w">  </span><span class="nt">allow_failure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 
 <span class="nt">.plan_template</span><span class="p">:</span>
