@@ -118,448 +118,141 @@ python3 scripts/verify_terraform_examples.py
 
 ### Quick Start Example
 
-This AWS configuration illustrates the conventions together. Supply your own backend and user data template:
+The [AWS quickstart](https://github.com/tydukes/coding-style-guide/tree/main/examples/terraform/aws-quickstart)
+runs two private Amazon Linux web servers in separate availability zones. Start in the repository root
+with Terraform 1.17.x. Copy the configuration, mock test, provider lock file and boot script into an empty
+directory. These checks download the provider and run without AWS credentials.
+
+```bash
+source_dir="$PWD/examples/terraform/aws-quickstart"
+sandbox="$(mktemp -d)"
+cp "$source_dir"/{main.tf,user_data.sh,sandbox.tftest.hcl,.terraform.lock.hcl} "$sandbox/"
+cd "$sandbox"
+terraform fmt -check
+terraform init -backend=false -lockfile=readonly
+terraform validate
+terraform test
+```
+
+The mock plan uses an unsorted set of western US zones to catch hardcoded eastern US names.
+The provider queries the selected region and the configuration chooses two standard zones.
+Pass the script as text to `user_data`. The AWS provider handles encoding.
 
 ```hcl
-## versions.tf - Terraform and provider version constraints
-terraform {
-  required_version = "~> 1.17.0"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-  }
-
-  backend "s3" {
-    bucket         = "mycompany-terraform-state"
-    key            = "projects/web-app/terraform.tfstate"
-    region         = "us-east-1"
-    encrypt        = true
-    dynamodb_table = "terraform-state-locks"
-  }
-}
-
-## providers.tf - Provider configuration with default tags
-provider "aws" {
-  region = var.aws_region
-
-  default_tags {
-    tags = local.common_tags
-  }
-}
-
-## variables.tf - Input variable declarations
-variable "project" {
-  description = "Project name used for resource naming and tagging"
-  type        = string
-
-  validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{2,29}$", var.project))
-    error_message = "Project must be lowercase alphanumeric with hyphens, 3-30 characters."
-  }
-}
-
-variable "environment" {
-  description = "Environment name (dev, staging, prod)"
-  type        = string
-
-  validation {
-    condition     = contains(["dev", "staging", "prod"], var.environment)
-    error_message = "Environment must be dev, staging, or prod."
-  }
-}
-
-variable "aws_region" {
-  description = "AWS region for resource deployment"
-  type        = string
-  default     = "us-east-1"
-}
-
-variable "vpc_cidr" {
-  description = "CIDR block for VPC network"
-  type        = string
-  default     = "10.0.0.0/16"
-
-  validation {
-    condition     = can(cidrhost(var.vpc_cidr, 0))
-    error_message = "VPC CIDR must be a valid IPv4 CIDR block."
-  }
-}
-
-variable "availability_zones" {
-  description = "List of availability zones for subnet distribution"
-  type        = list(string)
-  default     = ["us-east-1a", "us-east-1b"]
-
-  validation {
-    condition     = length(var.availability_zones) >= 2
-    error_message = "At least 2 availability zones required for high availability."
-  }
-}
-
-variable "enable_nat_gateway" {
-  description = "Enable NAT Gateway for private subnets (incurs costs)"
-  type        = bool
-  default     = true
-}
-
-variable "instance_type" {
-  description = "EC2 instance type for application servers"
-  type        = string
-  default     = "t3.small"
-}
-
-variable "instance_count" {
-  description = "Number of application server instances"
-  type        = number
-  default     = 2
-
-  validation {
-    condition     = var.instance_count >= 1 && var.instance_count <= 10
-    error_message = "Instance count must be between 1 and 10."
-  }
-}
-
-variable "additional_tags" {
-  description = "Additional tags to apply to all resources"
-  type        = map(string)
-  default     = {}
-}
-
-## locals.tf - Computed local values
+# Excerpts from main.tf
 locals {
-  # Common resource naming prefix
-  name_prefix = "${var.project}-${var.environment}"
-
-  # Common tags applied to all resources
-  common_tags = merge(
-    {
-      Project     = var.project
-      Environment = var.environment
-      ManagedBy   = "terraform"
-      Repository  = "github.com/myorg/myrepo"
-    },
-    var.additional_tags
-  )
-
-  # Subnet CIDR calculation
-  public_subnet_cidrs = [
-    for idx in range(length(var.availability_zones)) :
-    cidrsubnet(var.vpc_cidr, 8, idx)
-  ]
-
-  private_subnet_cidrs = [
-    for idx in range(length(var.availability_zones)) :
-    cidrsubnet(var.vpc_cidr, 8, idx + 100)
-  ]
+  zones = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 }
-
-## data.tf - External data source lookups
-data "aws_ami" "ubuntu" {
-  most_recent = true
-  owners      = ["099720109477"] # Canonical
-
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*"]
-  }
-
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
-  }
-}
-
-data "aws_caller_identity" "current" {}
-
-data "aws_region" "current" {}
-
-## main.tf - Primary resource definitions
-
-###############################################################################
-# VPC and Networking
-###############################################################################
-
-resource "aws_vpc" "main" {
-  cidr_block           = var.vpc_cidr
-  enable_dns_hostnames = true
-  enable_dns_support   = true
-
-  tags = {
-    Name = "${local.name_prefix}-vpc"
-  }
-}
-
-resource "aws_internet_gateway" "main" {
-  vpc_id = aws_vpc.main.id
-
-  tags = {
-    Name = "${local.name_prefix}-igw"
-  }
-}
-
-resource "aws_subnet" "public" {
-  count                   = length(var.availability_zones)
-  vpc_id                  = aws_vpc.main.id
-  cidr_block              = local.public_subnet_cidrs[count.index]
-  availability_zone       = var.availability_zones[count.index]
-  map_public_ip_on_launch = true
-
-  tags = {
-    Name = "${local.name_prefix}-public-${var.availability_zones[count.index]}"
-    Type = "public"
-  }
-}
-
-resource "aws_subnet" "private" {
-  count             = length(var.availability_zones)
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = local.private_subnet_cidrs[count.index]
-  availability_zone = var.availability_zones[count.index]
-
-  tags = {
-    Name = "${local.name_prefix}-private-${var.availability_zones[count.index]}"
-    Type = "private"
-  }
-}
-
-resource "aws_eip" "nat" {
-  count  = var.enable_nat_gateway ? length(var.availability_zones) : 0
-  domain = "vpc"
-
-  tags = {
-    Name = "${local.name_prefix}-nat-eip-${var.availability_zones[count.index]}"
-  }
-
-  depends_on = [aws_internet_gateway.main]
-}
-
-resource "aws_nat_gateway" "main" {
-  count         = var.enable_nat_gateway ? length(var.availability_zones) : 0
-  allocation_id = aws_eip.nat[count.index].id
-  subnet_id     = aws_subnet.public[count.index].id
-
-  tags = {
-    Name = "${local.name_prefix}-nat-${var.availability_zones[count.index]}"
-  }
-
-  depends_on = [aws_internet_gateway.main]
-}
-
-resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.main.id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.main.id
-  }
-
-  tags = {
-    Name = "${local.name_prefix}-public-rt"
-    Type = "public"
-  }
-}
-
-resource "aws_route_table_association" "public" {
-  count          = length(var.availability_zones)
-  subnet_id      = aws_subnet.public[count.index].id
-  route_table_id = aws_route_table.public.id
-}
-
-resource "aws_route_table" "private" {
-  count  = length(var.availability_zones)
-  vpc_id = aws_vpc.main.id
-
-  dynamic "route" {
-    for_each = var.enable_nat_gateway ? [1] : []
-    content {
-      cidr_block     = "0.0.0.0/0"
-      nat_gateway_id = aws_nat_gateway.main[count.index].id
-    }
-  }
-
-  tags = {
-    Name = "${local.name_prefix}-private-rt-${var.availability_zones[count.index]}"
-    Type = "private"
-  }
-}
-
-resource "aws_route_table_association" "private" {
-  count          = length(var.availability_zones)
-  subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private[count.index].id
-}
-
-###############################################################################
-# Security Groups
-###############################################################################
-
-resource "aws_security_group" "web" {
-  name_prefix = "${local.name_prefix}-web-"
-  description = "Security group for web application servers"
-  vpc_id      = aws_vpc.main.id
-
-  tags = {
-    Name = "${local.name_prefix}-web-sg"
-  }
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "web_http" {
-  security_group_id = aws_security_group.web.id
-  description       = "Allow HTTP traffic from internet"
-
-  from_port   = 80
-  to_port     = 80
-  ip_protocol = "tcp"
-  cidr_ipv4   = "0.0.0.0/0"
-
-  tags = {
-    Name = "allow-http"
-  }
-}
-
-resource "aws_vpc_security_group_ingress_rule" "web_https" {
-  security_group_id = aws_security_group.web.id
-  description       = "Allow HTTPS traffic from internet"
-
-  from_port   = 443
-  to_port     = 443
-  ip_protocol = "tcp"
-  cidr_ipv4   = "0.0.0.0/0"
-
-  tags = {
-    Name = "allow-https"
-  }
-}
-
-resource "aws_vpc_security_group_egress_rule" "web_all" {
-  security_group_id = aws_security_group.web.id
-  description       = "Allow all outbound traffic"
-
-  ip_protocol = "-1"
-  cidr_ipv4   = "0.0.0.0/0"
-
-  tags = {
-    Name = "allow-all-outbound"
-  }
-}
-
-###############################################################################
-# EC2 Instances
-###############################################################################
 
 resource "aws_instance" "web" {
-  count         = var.instance_count
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = var.instance_type
-  subnet_id     = aws_subnet.private[count.index % length(var.availability_zones)].id
+  count                       = length(aws_subnet.private)
+  ami                         = data.aws_ssm_parameter.image.value
+  instance_type               = "t3.small"
+  subnet_id                   = aws_subnet.private[count.index].id
+  associate_public_ip_address = false
+  vpc_security_group_ids      = [aws_security_group.web.id]
+  iam_instance_profile        = aws_iam_instance_profile.web.name
+  user_data                   = file("${path.module}/user_data.sh")
+  user_data_replace_on_change = true
 
-  vpc_security_group_ids = [aws_security_group.web.id]
-
-  root_block_device {
-    volume_type           = "gp3"
-    volume_size           = 20
-    encrypted             = true
-    delete_on_termination = true
-  }
-
-  metadata_options {
-    http_endpoint               = "enabled"
-    http_tokens                 = "required"
-    http_put_response_hop_limit = 1
-  }
-
-  user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-    environment = var.environment
-    project     = var.project
-  }))
-
-  tags = {
-    Name  = "${local.name_prefix}-web-${count.index + 1}"
-    Index = count.index + 1
-  }
-
-  lifecycle {
-    create_before_destroy = true
-    ignore_changes        = [ami, user_data]
-  }
-}
-
-## outputs.tf - Output value declarations
-output "vpc_id" {
-  description = "ID of the created VPC"
-  value       = aws_vpc.main.id
-}
-
-output "vpc_cidr" {
-  description = "CIDR block of the VPC"
-  value       = aws_vpc.main.cidr_block
-}
-
-output "public_subnet_ids" {
-  description = "List of public subnet IDs"
-  value       = aws_subnet.public[*].id
-}
-
-output "private_subnet_ids" {
-  description = "List of private subnet IDs"
-  value       = aws_subnet.private[*].id
-}
-
-output "nat_gateway_ips" {
-  description = "Elastic IPs of NAT Gateways"
-  value       = var.enable_nat_gateway ? aws_eip.nat[*].public_ip : []
-}
-
-output "web_security_group_id" {
-  description = "ID of web application security group"
-  value       = aws_security_group.web.id
-}
-
-output "web_instance_ids" {
-  description = "IDs of web application EC2 instances"
-  value       = aws_instance.web[*].id
-}
-
-output "web_instance_private_ips" {
-  description = "Private IP addresses of web instances"
-  value       = aws_instance.web[*].private_ip
-}
-
-output "account_id" {
-  description = "AWS Account ID where resources are deployed"
-  value       = data.aws_caller_identity.current.account_id
-}
-
-output "region" {
-  description = "AWS region where resources are deployed"
-  value       = data.aws_region.current.name
+  # Wait until the package manager can reach the repositories.
+  depends_on = [
+    aws_route_table_association.private,
+    aws_vpc_security_group_egress_rule.https,
+    aws_iam_role_policy_attachment.session
+  ]
 }
 ```
 
-This example demonstrates:
+#### Bootstrap the state bucket
 
-- ✅ **File organization**: Logical separation (versions.tf, providers.tf, variables.tf, locals.tf, data.tf, main.tf,
-  outputs.tf)
-- ✅ **Naming conventions**: Consistent snake_case for resources, variables, and outputs
-- ✅ **Variable validation**: Input validation with helpful error messages
-- ✅ **Type constraints**: Explicit types (string, number, bool, list, map)
-- ✅ **Local values**: Computed values for DRY configuration
-- ✅ **Data sources**: External lookups (AMI, account info, region)
-- ✅ **Resource grouping**: Logical sections with comments
-- ✅ **Dynamic blocks**: Conditional route creation based on NAT Gateway enablement
-- ✅ **Count and indexing**: Multiple subnets across availability zones
-- ✅ **Lifecycle rules**: create_before_destroy, ignore_changes, prevent_destroy
-- ✅ **Security hardening**: IMDSv2, encrypted volumes, least-privilege security groups
-- ✅ **Tagging strategy**: Consistent tags applied via default_tags and resource-specific tags
-- ✅ **Dependency management**: Explicit and implicit dependencies
-- ✅ **Output organization**: Comprehensive outputs for downstream consumption
+Stop here for a credential-free check. Live deployment incurs charges for two instances, storage,
+a public IPv4 address, a shared NAT gateway and data transfer. Both zones depend on that one gateway.
+Use a disposable commercial AWS account with permission to create the network, launch instances,
+create and pass an IAM role, read public parameters and manage the state bucket.
+Install the AWS CLI, Session Manager plugin, `uuidgen` and `jq`. Verify your AWS CLI identity
+before continuing. Keep this Bash shell open through cleanup.
+
+```bash
+export AWS_REGION=us-west-2
+export TF_VAR_aws_region="$AWS_REGION"
+aws sts get-caller-identity
+```
+
+Choose a new globally unique bucket for this sandbox. The following Bash commands handle the
+special bucket creation syntax for `us-east-1`. Stop on any error. Keep the bucket separate from
+the web stack so destroying the stack preserves its state history.
+
+```bash
+bucket="tf-web-$(uuidgen | tr '[:upper:]' '[:lower:]')"
+echo "Record this state bucket name: $bucket"
+
+create_state_bucket() {
+  if [[ "$AWS_REGION" == "us-east-1" ]]; then
+    aws s3api create-bucket --bucket "$bucket"
+  else
+    aws s3api create-bucket --bucket "$bucket" \
+      --create-bucket-configuration "LocationConstraint=$AWS_REGION"
+  fi &&
+    aws s3api put-public-access-block --bucket "$bucket" \
+      --public-access-block-configuration \
+      'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true' &&
+    aws s3api put-bucket-versioning --bucket "$bucket" \
+      --versioning-configuration Status=Enabled
+}
+
+create_state_bucket
+aws s3api get-bucket-versioning --bucket "$bucket"
+```
+
+Wait for versioning to propagate before writing state. The [S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3)
+uses native locking. Grant bucket listing, read and write access to the state object, plus read, write
+and delete access to its `.tflock` object. Review the plan before confirming deployment.
+
+```bash
+terraform init -reconfigure -lockfile=readonly \
+  -backend-config="bucket=$bucket" \
+  -backend-config="region=$AWS_REGION"
+terraform plan
+terraform apply
+terraform output web_instance_ids
+```
+
+#### Reach the private web servers
+
+The instances have no public IP addresses or inbound security group rules. The boot script starts
+the Systems Manager agent and installs NGINX using outbound HTTPS. Use the
+[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html)
+with permission to describe managed instances and start a port forwarding session.
+Wait for the target to report `Online` and for package installation to finish.
+
+```bash
+target="$(terraform output -json web_instance_ids | jq -r '.[0]')"
+aws ssm describe-instance-information \
+  --filters "Key=InstanceIds,Values=$target" \
+  --query 'InstanceInformationList[].PingStatus'
+
+aws ssm start-session --target "$target" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["80"],"localPortNumber":["8080"]}'
+```
+
+In a second terminal, check the hostname returned through the tunnel.
+
+```bash
+curl --fail http://127.0.0.1:8080/
+# Hello from ip-10-0-...
+```
+
+Stop the tunnel with Ctrl+C. In the original shell review the destroy plan, confirm deletion and check
+that the state is empty. The versioned bucket remains billable. Retain it under your state retention
+policy or empty all versions and delete the dedicated bucket after confirming recovery is no longer needed.
+
+```bash
+terraform destroy
+terraform state list
+aws s3api list-object-versions --bucket "$bucket" --query 'Versions[].Key'
+```
 
 ## Naming Conventions
 
@@ -1122,87 +815,161 @@ resource "azurerm_network_security_group" "main" {
 }
 ```
 
-#### Conditional Dynamic Blocks with Nested Iteration
+#### CloudWatch Alarms with Stable Keys
+
+Build `for_each` keys from server names and metric labels known before the first plan.
+Use the generated instance ID only in the alarm dimension. Choose
+[EC2 metrics](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html)
+by their exact names. `alarm_actions` takes a collection of ARNs as an argument.
+
+Save this example as `main.tf` in an empty directory.
 
 ```hcl
-## CloudWatch alarms with dynamic thresholds per environment
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+variable "ami_id" {
+  type = string
+}
+
+variable "environment" {
+  type    = string
+  default = "prod"
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "Choose dev, staging or prod."
+  }
+}
+
+variable "sns_topic_arn" {
+  type    = string
+  default = null
+}
+
 locals {
-  alarm_config = {
-    prod = {
-      cpu = {
-        threshold           = 80
-        evaluation_periods  = 2
-        datapoints_to_alarm = 2
-        treat_missing_data  = "breaching"
-      }
-      memory = {
-        threshold           = 85
-        evaluation_periods  = 3
-        datapoints_to_alarm = 2
-        treat_missing_data  = "breaching"
-      }
-      disk = {
-        threshold           = 90
-        evaluation_periods  = 1
-        datapoints_to_alarm = 1
-        treat_missing_data  = "breaching"
-      }
+  servers = toset(["web-a", "web-b"])
+  metrics = {
+    cpu = {
+      name      = "CPUUtilization"
+      statistic = "Average"
+      threshold = var.environment == "prod" ? 80 : 90
     }
-    staging = {
-      cpu = {
-        threshold           = 90
-        evaluation_periods  = 3
-        datapoints_to_alarm = 3
-        treat_missing_data  = "notBreaching"
-      }
+    status = {
+      name      = "StatusCheckFailed"
+      statistic = "Maximum"
+      threshold = 0
     }
-    dev = {}
   }
 
-  alarms_for_environment = try(local.alarm_config[var.environment], {})
+  enabled = {
+    prod    = ["cpu", "status"]
+    staging = ["cpu"]
+    dev     = []
+  }
+}
+
+resource "aws_instance" "web" {
+  for_each      = local.servers
+  ami           = var.ami_id
+  instance_type = "t3.micro"
+  tags          = { Name = each.key }
 }
 
 resource "aws_cloudwatch_metric_alarm" "instance_alarms" {
   for_each = {
-    for pair in setproduct(aws_instance.web[*].id, keys(local.alarms_for_environment)) :
+    for pair in setproduct(local.servers, local.enabled[var.environment]) :
     "${pair[0]}-${pair[1]}" => {
-      instance_id = pair[0]
-      metric_name = pair[1]
-      config      = local.alarms_for_environment[pair[1]]
+      server = pair[0]
+      metric = local.metrics[pair[1]]
     }
   }
 
-  alarm_name          = "${var.project}-${var.environment}-${each.value.instance_id}-${each.value.metric_name}"
+  alarm_name          = "${var.environment}-${each.key}"
   comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = each.value.config.evaluation_periods
-  metric_name         = title(each.value.metric_name)
+  evaluation_periods  = 2
+  metric_name         = each.value.metric.name
   namespace           = "AWS/EC2"
-  period              = "300"
-  statistic           = "Average"
-  threshold           = each.value.config.threshold
-  alarm_description   = "${title(each.value.metric_name)} utilization alarm for ${each.value.instance_id}"
-  treat_missing_data  = each.value.config.treat_missing_data
-  datapoints_to_alarm = each.value.config.datapoints_to_alarm
+  period              = 300
+  statistic           = each.value.metric.statistic
+  threshold           = each.value.metric.threshold
+  alarm_actions       = var.sns_topic_arn == null ? [] : [var.sns_topic_arn]
 
   dimensions = {
-    InstanceId = each.value.instance_id
+    InstanceId = aws_instance.web[each.value.server].id
   }
-
-  dynamic "alarm_actions" {
-    for_each = var.enable_sns_notifications ? [var.sns_topic_arn] : []
-    content {
-      alarm_actions = [alarm_actions.value]
-    }
-  }
-
-  tags = merge(
-    local.common_tags,
-    {
-      InstanceId = each.value.instance_id
-      MetricType = each.value.metric_name
-    }
-  )
 }
+```
+
+Save this mock test as `alarms.tftest.hcl` beside `main.tf`. A single plan from empty state
+must determine all four production alarm addresses before AWS assigns any instance IDs.
+
+```hcl
+mock_provider "aws" {}
+
+variables {
+  ami_id = "ami-0123456789abcdef0"
+}
+
+run "first_plan" {
+  command = plan
+
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.instance_alarms) == 4 &&
+      aws_cloudwatch_metric_alarm.instance_alarms["web-a-cpu"].metric_name == "CPUUtilization" &&
+      aws_cloudwatch_metric_alarm.instance_alarms["web-b-status"].metric_name == "StatusCheckFailed" &&
+      length(aws_cloudwatch_metric_alarm.instance_alarms["web-a-cpu"].alarm_actions) == 0
+    )
+    error_message = "Expected two EC2 metrics per server and no notifications."
+  }
+}
+
+run "staging_notifications" {
+  command = plan
+
+  variables {
+    environment   = "staging"
+    sns_topic_arn = "arn:aws:sns:us-east-1:123456789012:alerts"
+  }
+
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.instance_alarms) == 2 &&
+      alltrue([for alarm in aws_cloudwatch_metric_alarm.instance_alarms :
+        contains(alarm.alarm_actions, var.sns_topic_arn)
+      ])
+    )
+    error_message = "Expected one alarm per server with the configured topic."
+  }
+}
+
+run "dev" {
+  command = plan
+
+  variables {
+    environment = "dev"
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.instance_alarms) == 0
+    error_message = "Development should have no alarms."
+  }
+}
+```
+
+Run the plans locally without AWS credentials. The mock provider creates no infrastructure.
+
+```bash
+terraform init -backend=false
+terraform validate
+terraform test
 ```
 
 #### Dynamic Blocks for IAM Policies
@@ -6592,57 +6359,51 @@ resource "aws_s3_bucket" "app" {
 
 ### Implicit Dependencies Missing
 
-**Issue**: Terraform can't detect dependencies that exist only at runtime, causing creation order failures.
+Terraform infers the dependency on the bucket from `aws_s3_bucket.config.bucket` in user data.
+The script uses a fixed key, so Terraform cannot infer that the configuration upload must
+finish before the instance starts. Without that ordering, the first download can fail.
 
-**Example**:
+For a fixed key, use [`depends_on`](https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on)
+to wait for the object. This fragment assumes an AMI with the AWS CLI, network access to S3,
+and an existing instance profile with `s3:GetObject` permission for the configuration file.
 
 ```hcl
-## Bad - Implicit dependency not detected
-resource "aws_instance" "app" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.micro"
-  vpc_security_group_ids = [aws_security_group.app.id]  # Explicit dependency
-
-  user_data = <<-EOF
-              #!/bin/bash
-              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/
-              EOF
-  # Terraform doesn't know EC2 needs S3 bucket to exist!
-}
-
 resource "aws_s3_bucket" "config" {
-  bucket = "app-config-bucket"
+  bucket_prefix = "app-config-"
 }
-```
 
-**Solution**: Add explicit `depends_on` for runtime dependencies.
+resource "aws_s3_object" "config" {
+  bucket  = aws_s3_bucket.config.id
+  key     = "config.yml"
+  content = yamlencode({ log_level = "info" })
+}
 
-```hcl
-## Good - Explicit dependency ensures creation order
 resource "aws_instance" "app" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.micro"
-  vpc_security_group_ids = [aws_security_group.app.id]
+  ami                  = var.ami_id
+  instance_type        = "t3.micro"
+  iam_instance_profile = var.instance_profile
 
-  user_data = <<-EOF
-              #!/bin/bash
-              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/
-              EOF
+  user_data = <<-EOF_SCRIPT
+    #!/bin/bash
+    set -eu
+    install -d /etc/app
+    aws s3 cp "s3://${aws_s3_bucket.config.bucket}/config.yml" /etc/app/config.yml
+  EOF_SCRIPT
 
-  depends_on = [
-    aws_s3_bucket.config,  # Ensure bucket exists before EC2
-    aws_iam_role_policy_attachment.app_s3_access  # And permissions
-  ]
+  # The bootstrap script knows the fixed object key independently of Terraform.
+  depends_on = [aws_s3_object.config]
 }
 ```
 
-**Key Points**:
+If the key can come from Terraform, replace the copy command with the following line inside
+the heredoc and remove `depends_on`. Referencing the object key gives Terraform the same ordering.
 
-- Terraform detects dependencies from attribute references
-- Runtime dependencies (scripts, policies) need `depends_on`
-- Use `depends_on` sparingly; prefer attribute references
-- Common scenarios: IAM permissions, DNS records, initialization scripts
-- Over-use of `depends_on` makes plans less efficient
+```bash
+aws s3 cp "s3://${aws_s3_bucket.config.bucket}/${aws_s3_object.config.key}" /etc/app/config.yml
+```
+
+Both approaches order initial creation. Changing the object contents later does not rerun
+the instance's boot script.
 
 ### Sensitive Data in State
 
