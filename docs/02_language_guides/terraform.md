@@ -1122,87 +1122,161 @@ resource "azurerm_network_security_group" "main" {
 }
 ```
 
-#### Conditional Dynamic Blocks with Nested Iteration
+#### CloudWatch Alarms with Stable Keys
+
+Build `for_each` keys from server names and metric labels known before the first plan.
+Use the generated instance ID only in the alarm dimension. Choose
+[EC2 metrics](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html)
+by their exact names. `alarm_actions` takes a collection of ARNs as an argument.
+
+Save this example as `main.tf` in an empty directory.
 
 ```hcl
-## CloudWatch alarms with dynamic thresholds per environment
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+variable "ami_id" {
+  type = string
+}
+
+variable "environment" {
+  type    = string
+  default = "prod"
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "Choose dev, staging or prod."
+  }
+}
+
+variable "sns_topic_arn" {
+  type    = string
+  default = null
+}
+
 locals {
-  alarm_config = {
-    prod = {
-      cpu = {
-        threshold           = 80
-        evaluation_periods  = 2
-        datapoints_to_alarm = 2
-        treat_missing_data  = "breaching"
-      }
-      memory = {
-        threshold           = 85
-        evaluation_periods  = 3
-        datapoints_to_alarm = 2
-        treat_missing_data  = "breaching"
-      }
-      disk = {
-        threshold           = 90
-        evaluation_periods  = 1
-        datapoints_to_alarm = 1
-        treat_missing_data  = "breaching"
-      }
+  servers = toset(["web-a", "web-b"])
+  metrics = {
+    cpu = {
+      name      = "CPUUtilization"
+      statistic = "Average"
+      threshold = var.environment == "prod" ? 80 : 90
     }
-    staging = {
-      cpu = {
-        threshold           = 90
-        evaluation_periods  = 3
-        datapoints_to_alarm = 3
-        treat_missing_data  = "notBreaching"
-      }
+    status = {
+      name      = "StatusCheckFailed"
+      statistic = "Maximum"
+      threshold = 0
     }
-    dev = {}
   }
 
-  alarms_for_environment = try(local.alarm_config[var.environment], {})
+  enabled = {
+    prod    = ["cpu", "status"]
+    staging = ["cpu"]
+    dev     = []
+  }
+}
+
+resource "aws_instance" "web" {
+  for_each      = local.servers
+  ami           = var.ami_id
+  instance_type = "t3.micro"
+  tags          = { Name = each.key }
 }
 
 resource "aws_cloudwatch_metric_alarm" "instance_alarms" {
   for_each = {
-    for pair in setproduct(aws_instance.web[*].id, keys(local.alarms_for_environment)) :
+    for pair in setproduct(local.servers, local.enabled[var.environment]) :
     "${pair[0]}-${pair[1]}" => {
-      instance_id = pair[0]
-      metric_name = pair[1]
-      config      = local.alarms_for_environment[pair[1]]
+      server = pair[0]
+      metric = local.metrics[pair[1]]
     }
   }
 
-  alarm_name          = "${var.project}-${var.environment}-${each.value.instance_id}-${each.value.metric_name}"
+  alarm_name          = "${var.environment}-${each.key}"
   comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = each.value.config.evaluation_periods
-  metric_name         = title(each.value.metric_name)
+  evaluation_periods  = 2
+  metric_name         = each.value.metric.name
   namespace           = "AWS/EC2"
-  period              = "300"
-  statistic           = "Average"
-  threshold           = each.value.config.threshold
-  alarm_description   = "${title(each.value.metric_name)} utilization alarm for ${each.value.instance_id}"
-  treat_missing_data  = each.value.config.treat_missing_data
-  datapoints_to_alarm = each.value.config.datapoints_to_alarm
+  period              = 300
+  statistic           = each.value.metric.statistic
+  threshold           = each.value.metric.threshold
+  alarm_actions       = var.sns_topic_arn == null ? [] : [var.sns_topic_arn]
 
   dimensions = {
-    InstanceId = each.value.instance_id
+    InstanceId = aws_instance.web[each.value.server].id
   }
-
-  dynamic "alarm_actions" {
-    for_each = var.enable_sns_notifications ? [var.sns_topic_arn] : []
-    content {
-      alarm_actions = [alarm_actions.value]
-    }
-  }
-
-  tags = merge(
-    local.common_tags,
-    {
-      InstanceId = each.value.instance_id
-      MetricType = each.value.metric_name
-    }
-  )
 }
+```
+
+Save this mock test as `alarms.tftest.hcl` beside `main.tf`. A single plan from empty state
+must determine all four production alarm addresses before AWS assigns any instance IDs.
+
+```hcl
+mock_provider "aws" {}
+
+variables {
+  ami_id = "ami-0123456789abcdef0"
+}
+
+run "first_plan" {
+  command = plan
+
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.instance_alarms) == 4 &&
+      aws_cloudwatch_metric_alarm.instance_alarms["web-a-cpu"].metric_name == "CPUUtilization" &&
+      aws_cloudwatch_metric_alarm.instance_alarms["web-b-status"].metric_name == "StatusCheckFailed" &&
+      length(aws_cloudwatch_metric_alarm.instance_alarms["web-a-cpu"].alarm_actions) == 0
+    )
+    error_message = "Expected two EC2 metrics per server and no notifications."
+  }
+}
+
+run "staging_notifications" {
+  command = plan
+
+  variables {
+    environment   = "staging"
+    sns_topic_arn = "arn:aws:sns:us-east-1:123456789012:alerts"
+  }
+
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.instance_alarms) == 2 &&
+      alltrue([for alarm in aws_cloudwatch_metric_alarm.instance_alarms :
+        contains(alarm.alarm_actions, var.sns_topic_arn)
+      ])
+    )
+    error_message = "Expected one alarm per server with the configured topic."
+  }
+}
+
+run "dev" {
+  command = plan
+
+  variables {
+    environment = "dev"
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.instance_alarms) == 0
+    error_message = "Development should have no alarms."
+  }
+}
+```
+
+Run the plans locally without AWS credentials. The mock provider creates no infrastructure.
+
+```bash
+terraform init -backend=false
+terraform validate
+terraform test
 ```
 
 #### Dynamic Blocks for IAM Policies
@@ -6582,57 +6656,51 @@ resource "aws_s3_bucket" "app" {
 
 ### Implicit Dependencies Missing
 
-**Issue**: Terraform can't detect dependencies that exist only at runtime, causing creation order failures.
+Terraform infers the dependency on the bucket from `aws_s3_bucket.config.bucket` in user data.
+The script uses a fixed key, so Terraform cannot infer that the configuration upload must
+finish before the instance starts. Without that ordering, the first download can fail.
 
-**Example**:
+For a fixed key, use [`depends_on`](https://developer.hashicorp.com/terraform/language/meta-arguments/depends_on)
+to wait for the object. This fragment assumes an AMI with the AWS CLI, network access to S3,
+and an existing instance profile with `s3:GetObject` permission for the configuration file.
 
 ```hcl
-## Bad - Implicit dependency not detected
-resource "aws_instance" "app" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.micro"
-  vpc_security_group_ids = [aws_security_group.app.id]  # Explicit dependency
-
-  user_data = <<-EOF
-              #!/bin/bash
-              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/
-              EOF
-  # Terraform doesn't know EC2 needs S3 bucket to exist!
-}
-
 resource "aws_s3_bucket" "config" {
-  bucket = "app-config-bucket"
+  bucket_prefix = "app-config-"
 }
-```
 
-**Solution**: Add explicit `depends_on` for runtime dependencies.
+resource "aws_s3_object" "config" {
+  bucket  = aws_s3_bucket.config.id
+  key     = "config.yml"
+  content = yamlencode({ log_level = "info" })
+}
 
-```hcl
-## Good - Explicit dependency ensures creation order
 resource "aws_instance" "app" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.micro"
-  vpc_security_group_ids = [aws_security_group.app.id]
+  ami                  = var.ami_id
+  instance_type        = "t3.micro"
+  iam_instance_profile = var.instance_profile
 
-  user_data = <<-EOF
-              #!/bin/bash
-              aws s3 cp s3://${aws_s3_bucket.config.bucket}/config.yml /etc/app/
-              EOF
+  user_data = <<-EOF_SCRIPT
+    #!/bin/bash
+    set -eu
+    install -d /etc/app
+    aws s3 cp "s3://${aws_s3_bucket.config.bucket}/config.yml" /etc/app/config.yml
+  EOF_SCRIPT
 
-  depends_on = [
-    aws_s3_bucket.config,  # Ensure bucket exists before EC2
-    aws_iam_role_policy_attachment.app_s3_access  # And permissions
-  ]
+  # The bootstrap script knows the fixed object key independently of Terraform.
+  depends_on = [aws_s3_object.config]
 }
 ```
 
-**Key Points**:
+If the key can come from Terraform, replace the copy command with the following line inside
+the heredoc and remove `depends_on`. Referencing the object key gives Terraform the same ordering.
 
-- Terraform detects dependencies from attribute references
-- Runtime dependencies (scripts, policies) need `depends_on`
-- Use `depends_on` sparingly; prefer attribute references
-- Common scenarios: IAM permissions, DNS records, initialization scripts
-- Over-use of `depends_on` makes plans less efficient
+```bash
+aws s3 cp "s3://${aws_s3_bucket.config.bucket}/${aws_s3_object.config.key}" /etc/app/config.yml
+```
+
+Both approaches order initial creation. Changing the object contents later does not rerun
+the instance's boot script.
 
 ### Sensitive Data in State
 
