@@ -5,17 +5,16 @@ author: "Tyler Dukes"
 tags: [metrics, dashboard, status, quality]
 category: "Overview"
 status: "active"
-search_keywords: [project status, health, dashboard, metrics, progress]
 ---
 
-> **Last Updated**: 2026-02-20
+> **Last Updated**: 2026-12-27 (Auto-generated)
 
 ## Quick Status
 
 ![Build Status](https://img.shields.io/badge/build-passing-success)
-![Code-to-Text Ratio](https://img.shields.io/badge/code--to--text-2.38:1-yellow)
-![Guides Passing](https://img.shields.io/badge/guides%20passing-18%2F20-success)
-![Documentation Pages](https://img.shields.io/badge/docs%20pages-74-blue)
+![Code-to-Text Ratio](https://img.shields.io/badge/code--to--text-10.26:1-success)
+![Guides Passing](https://img.shields.io/badge/guides%20passing-35%2F35-success)
+![Documentation Pages](https://img.shields.io/badge/docs%20pages-127-blue)
 
 ## Validation Status
 
@@ -23,15 +22,32 @@ search_keywords: [project status, health, dashboard, metrics, progress]
 
 **Target**: 3:1 code examples to explanatory text
 
-- **Overall Ratio**: 2.38:1 ⚠️
-- **Passing Guides**: 18/20 (90.0%) ✅
-- **Progress**: 79% toward 3:1 target
-- **Total Code Lines**: 26,355
-- **Total Text Lines**: 11,084
+- **Overall Ratio**: 10.26:1 ✅
+- **Passing Guides**: 35/35 (100.0%) ✅
+- **Progress**: 342% toward 3:1 target
+- **Total Code Lines**: 73,946
+- **Total Text Lines**: 7,205
 
 | Language Guide | Code Lines | Text Lines | Ratio | Status |
 |---------------|-----------|-----------|-------|--------|
+| terraform | 16,496 | 606 | 27.22 | ✅ PASS |
+| interoperability | 1,898 | 76 | 24.97 | ✅ PASS |
+| crossplane | 2,637 | 118 | 22.35 | ✅ PASS |
+| pulumi | 2,730 | 128 | 21.33 | ✅ PASS |
+| jenkins_shared_libraries | 2,146 | 111 | 19.33 | ✅ PASS |
+| task_runners | 1,690 | 94 | 17.98 | ✅ PASS |
+| compliance_as_code | 2,673 | 155 | 17.25 | ✅ PASS |
+| cloudformation | 2,280 | 141 | 16.17 | ✅ PASS |
+| bicep | 2,283 | 148 | 15.43 | ✅ PASS |
+| gitops | 2,229 | 145 | 15.37 | ✅ PASS |
+| json_schema | 2,193 | 147 | 14.92 | ✅ PASS |
+| diagram_as_code | 2,338 | 157 | 14.89 | ✅ PASS |
+| shell_aliases | 1,670 | 114 | 14.65 | ✅ PASS |
+| repl | 1,821 | 144 | 12.65 | ✅ PASS |
+| go | 2,088 | 178 | 11.73 | ✅ PASS |
+| toml_ini | 1,170 | 118 | 9.92 | ✅ PASS |
 | github_actions | 1,879 | 228 | 8.24 | ✅ PASS |
+| devcontainer | 1,371 | 167 | 8.21 | ✅ PASS |
 | kubernetes | 1,578 | 210 | 7.51 | ✅ PASS |
 | ansible | 2,258 | 329 | 6.86 | ✅ PASS |
 | gitlab_ci | 2,138 | 323 | 6.62 | ✅ PASS |
@@ -48,21 +64,15 @@ search_keywords: [project status, health, dashboard, metrics, progress]
 | docker_compose | 1,001 | 234 | 4.28 | ✅ PASS |
 | makefile | 1,166 | 274 | 4.26 | ✅ PASS |
 | json | 879 | 239 | 3.68 | ✅ PASS |
-| python | 1,012 | 318 | 3.18 | ✅ PASS |
-| terraform | 2,123 | 6,285 | 0.34 | ❌ FAIL |
+| python | 1,032 | 338 | 3.05 | ✅ PASS |
 | comparison_matrix | 19 | 361 | 0.05 | ❌ FAIL |
+
 
 ### Guides Below Target
 
-**2 guide(s) need improvement** to reach 3:1 ratio:
+**0 guide(s) need improvement** to reach 3:1 ratio:
 
-1. **comparison_matrix** (0.05:1)
-   - Current: 19 code lines, 361 text lines
-   - Needs: ~1,064 more code lines or reduced text
 
-2. **terraform** (0.34:1)
-   - Current: 2,123 code lines, 6,285 text lines
-   - Needs: ~16,732 more code lines or reduced text
 
 ### Link Checker Status
 
@@ -84,9 +94,9 @@ search_keywords: [project status, health, dashboard, metrics, progress]
 
 ### Documentation Overview
 
-- **Total Documentation Pages**: 74
-- **Language Guides**: 20
-- **Templates**: 13
+- **Total Documentation Pages**: 127
+- **Language Guides**: 36
+- **Templates**: 18
 - **CI/CD Guides**: Multiple
 - **Examples**: Multiple
 - **Categories**: 11+
@@ -105,9 +115,9 @@ search_keywords: [project status, health, dashboard, metrics, progress]
 
 ### Release Information
 
-- **Current Version**: 1.8.0
-- **Latest Release**: v1.8.0 (2026-02-20)
-- **Total Releases**: 6
+- **Current Version**: 1.8.24
+- **Latest Release**: Unknown (Unknown)
+- **Total Releases**: 0
 - **License**: MIT
 - **Repository**: [tydukes/coding-style-guide](
     https://github.com/tydukes/coding-style-guide)
@@ -116,12 +126,12 @@ search_keywords: [project status, health, dashboard, metrics, progress]
 
 ### Repository Activity
 
-- **Total Commits**: 347
-- **Contributors**: 5
-- **Open Issues**: 11
+- **Total Commits**: 1
+- **Contributors**: 1
+- **Open Issues**: 0
 - **Closed Issues**: Tracked via milestones
 - **Open Pull Requests**: 0
-- **Merged Pull Requests**: 104
+- **Merged Pull Requests**: 0
 
 ## Quality Gates
 
@@ -135,21 +145,17 @@ All quality gates must pass before merging to main branch.
 | Spell Check | ✅ PASSING | **Yes** | Blocks merge on errors |
 | Link Check | ✅ PASSING | No | Weekly validation |
 | Metadata Validation | ⚠️ WARNING | No | Non-blocking warnings |
-| Code-to-Text Ratio | ✅ PASSING | No | Target: 100% (20/20 guides) |
+| Code-to-Text Ratio | ✅ PASSING | No | Target: 100% (35/35 guides) |
 
 ## Recent Achievements
 
-### Version 1.8.0 Highlights
+### Version 1.8.24 Highlights
 
-- Tutorial series: five hands-on step-by-step walkthroughs
-- Progressive enhancement maturity model and adoption roadmap
-- Language interoperability guide
-- Developer experience: shell aliases, REPL guide, git hooks library
-- Dark mode, print styles, copy code buttons, improved search
-- Related pages suggestions and bookmarks system
-- CI/CD performance optimization guide
-- Documentation versioning and changelog automation guides
-- Multiple dependency updates and broken link fixes
+- Comprehensive IaC testing framework documentation
+- Enhanced Terraform guide with advanced patterns
+- GitLab CI tiered pipeline architecture
+- Interactive decision trees guide
+- Multiple dependency updates
 
 [View Full Changelog →](changelog.md)
 
@@ -160,13 +166,13 @@ All quality gates must pass before merging to main branch.
 - **Initial State**: 11/19 guides passing (58%)
 - **Mid-Project**: 14/19 guides passing (74%)
 - **Recent**: 17/19 guides passing (89%)
-- **Current**: 18/20 guides passing (90.0%) ⬆️
+- **Current**: 35/35 guides passing (100.0%) ⬆️
 
 **Key Achievements**:
 
 - Added 15,000+ lines of code examples
 - Reduced explanatory text by 30%
-- Improved overall ratio from 1.89:1 to 2.38:1
+- Improved overall ratio from 1.89:1 to 10.26:1
 - On track to achieve 3:1 target across all guides
 
 ## CI/CD Pipeline
@@ -230,16 +236,16 @@ All quality gates must pass before merging to main branch.
 
 **Active Issues by Label**:
 
-- `type:docs` — Documentation improvements
-- `type:feature` — Feature additions
-- `type:maintenance` — Automation and tooling
-- `scope:language-guide` — Language guide updates
+- `phase-6` - Enhancement and polish phase
+- `documentation` - Documentation improvements
+- `enhancement` - Feature additions
+- `tooling` - Automation and validation
 
 [View All Open Issues →](https://github.com/tydukes/coding-style-guide/issues)
 
 ### Upcoming Milestones
 
-**Ongoing — Quality & Coverage**:
+**Phase 6 - Enhancement & Polish**:
 
 - Achieve 3:1 code-to-text ratio across all applicable guides
 - Add more real-world examples
