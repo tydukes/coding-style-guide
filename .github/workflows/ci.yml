@@ -6,6 +6,9 @@ name: CI
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -48,6 +53,9 @@ jobs:
 
       - name: Verify runnable Terraform examples
         run: python3 scripts/verify_terraform_examples.py
+
+      - name: Test Terraform CI examples
+        run: uv run --frozen --no-build pytest -q tests/test_terraform_*.py
 
       - name: Build documentation
         run: uv run --frozen --no-build mkdocs build --strict
