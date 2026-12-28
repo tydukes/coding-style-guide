@@ -9772,389 +9772,283 @@ main = rule {
 
 ### GitHub Actions Terraform Workflow
 
-Complete production-ready GitHub Actions workflow:
+Save this workflow as `.github/workflows/terraform.yml` in a Terraform root with a committed lock file,
+a partial S3 backend, `environments/{dev,staging,prod}.tfvars`, mocked native tests and a Terratest
+module in `tests/`. Enable GitHub code scanning for SARIF uploads. Use `main` as the default branch.
+
+- Protect `main`, `develop` and workflow changes with required reviews. Restrict the `dev` environment
+  to `develop` and `integration`, `prod` and the three `drift-*` environments to `main`. Require approval
+  for `prod`. Approval authorizes a new plan and apply together, before the runner starts.
+- Set `AWS_ROLE_ARN` separately in each environment. In each [AWS trust policy](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws),
+  match `aud` to `sts.amazonaws.com` and `sub` to the exact repository and environment, for example
+  `repo:ORG/REPO:environment:prod`. Scope state and lock access by key. Use an isolated test account
+  and give drift roles read access to resources and state plus the permissions needed to lock state.
+- Run PR checks on disposable runners without AWS credentials. The comment job reads a fixed status
+  from `plan.txt` and never checks out PR code. Fork and Dependabot PRs use the checks view instead.
+  Manual runs only validate. Trusted pushes create a private plan, report action counts and apply
+  that exact file. A replacement counts as both a create and a delete.
+- Daily [refresh-only plans](https://developer.hashicorp.com/terraform/cli/commands/plan) report
+  drift in existing environments. Exit code 0 means no changes, 2 opens an issue and any other code
+  fails the job. Reproduce failures in a trusted session to inspect private diagnostics.
 
 ```yaml
 ## .github/workflows/terraform.yml
 name: Terraform CI/CD
 
-on:
+"on":
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
 
 env:
-  TF_VERSION: "1.17.2"
-  TFLINT_VERSION: v0.50.0
-  CHECKOV_VERSION: 3.1.0
+  TF_VERSION: '1.17.2'
+  TF_INPUT: 'false'
+  TF_IN_AUTOMATION: 'true'
 
 jobs:
   validate:
-    name: Validate Terraform
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+      - &checkout
+        uses: actions/checkout@v7
         with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Terraform Format Check
-        run: terraform fmt -check -recursive
-
-      - name: Terraform Init
-        run: terraform init -backend=false
-
-      - name: Terraform Validate
-        run: terraform validate
-
-  lint:
-    name: Lint Terraform
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Cache TFLint plugins
-        uses: actions/cache@v4
-        with:
-          path: ~/.tflint.d/plugins
-          key: ${{ runner.os }}-tflint-${{ hashFiles('.tflint.hcl') }}
-
-      - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
-        with:
-          tflint_version: ${{ env.TFLINT_VERSION }}
-
-      - name: Initialize TFLint
-        run: tflint --init
-
-      - name: Run TFLint
-        run: tflint --recursive --format compact
-
-  security:
-    name: Security Scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run Checkov
-        uses: bridgecrewio/checkov-action@v12
-        with:
-          directory: .
-          framework: terraform
-          output_format: sarif
-          output_file_path: reports/checkov.sarif
-          soft_fail: false
-          skip_check: CKV_AWS_79,CKV_AWS_80
-
-      - name: Upload Checkov results
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: reports/checkov.sarif
-
-      - name: Run tfsec
-        uses: aquasecurity/tfsec-action@v1.0.3
-        with:
-          working_directory: .
-          format: sarif
-          soft_fail: false
-
-  plan:
-    name: Terraform Plan
-    runs-on: ubuntu-latest
-    needs: [validate, lint, security]
-    strategy:
-      matrix:
-        environment: [dev, staging, prod]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets[format('AWS_ROLE_{0}', matrix.environment)] }}
-          aws-region: us-east-1
-
-      - name: Terraform Init
-        run: |
-          terraform init \
-            -backend-config="key=environments/${{ matrix.environment }}/terraform.tfstate"
-
-      - name: Terraform Plan
-        run: |
-          terraform plan \
-            -var-file="environments/${{ matrix.environment }}.tfvars" \
-            -out=${{ matrix.environment }}.tfplan
-
-      - name: Upload Plan
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.environment }}-tfplan
-          path: ${{ matrix.environment }}.tfplan
-          retention-days: 7
-
-      - name: Comment Plan on PR
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const plan = fs.readFileSync('plan.txt', 'utf8');
-            const body = `### Terraform Plan - ${{ matrix.environment }}
-
-            \`\`\`terraform
-            ${plan}
-            \`\`\`
-
-            *Pusher: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
-
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: body
-            });
-
-  test:
-    name: Terraform Test
-    runs-on: ubuntu-latest
-    needs: [validate]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+          persist-credentials: false
+      - &terraform
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -lockfile=readonly
+      - run: terraform validate
 
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - uses: terraform-linters/setup-tflint@v4
+      - run: tflint --init
+      - run: tflint --recursive --format compact
+
+  security:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+          soft_fail: false
+      - uses: actions/upload-artifact@v7
+        if: always() && github.event_name == 'push'
+        with:
+          name: checkov-results
+          path: results.sarif
+          retention-days: 1
+          if-no-files-found: error
+      - uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          working_directory: .
+          soft_fail: false
+
+  publish-sarif:
+    needs: security
+    if: always() && github.event_name == 'push' && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: checkov-results
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results.sarif
+
+  test:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - *checkout
+      - *terraform
       - name: Run mocked Terraform tests
         run: |
-          terraform init -backend=false -input=false
+          terraform init -backend=false -lockfile=readonly
           terraform test -junit-xml=test-results.xml
-
-      - name: Upload Test Results
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
           name: terraform-test-results
           path: test-results.xml
+          retention-days: 1
+
+  plan-comment:
+    needs: [validate, lint, security, test]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Write the plan status without checking out PR code
+        run: |
+          echo 'Checks passed. AWS planning is deferred to a protected deployment.' > plan.txt
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body: require('node:fs').readFileSync('plan.txt', 'utf8')
+            });
 
   terratest:
-    name: Terratest Integration
+    needs: [validate, lint, security, test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: integration
     permissions:
       contents: read
       id-token: write
     runs-on: ubuntu-latest
-    needs: [validate]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
+      - *checkout
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.21'
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+          go-version-file: tests/go.mod
+          cache: false
+      - *terraform
+      - &aws
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_TEST_ROLE }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
-
-      - name: Download Go modules
+      - name: Run Terratest in a sandbox account
         working-directory: tests
-        run: go mod download
-
-      - name: Run Terratest
-        working-directory: tests
-        run: |
-          go test -v -timeout 60m -parallel 10 \
-            -run TestVPC \
-            -json > test-events.jsonl
-
-      - name: Upload Terratest Results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: terratest-results
-          path: tests/test-events.jsonl
+        run: go test -timeout 60m -parallel 10 -run TestVPC ./...
 
   apply-dev:
-    name: Apply to Dev
+    needs: [validate, lint, security, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: dev
+    env:
+      TARGET: dev
+    concurrency: terraform-dev
     runs-on: ubuntu-latest
-    needs: [plan, test]
-    if: github.ref == 'refs/heads/develop'
-    environment:
-      name: dev
-      url: https://dev.example.com
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_DEV }}
-          aws-region: us-east-1
-
-      - name: Download Plan
-        uses: actions/download-artifact@v4
-        with:
-          name: dev-tfplan
-
-      - name: Terraform Init
-        run: terraform init -backend-config="key=environments/dev/terraform.tfstate"
-
-      - name: Terraform Apply
-        run: terraform apply -auto-approve dev.tfplan
-
-      - name: Output Summary
+    permissions:
+      contents: read
+      id-token: write
+    steps: &deploy
+      - *checkout
+      - *terraform
+      - *aws
+      - &init
+        name: Initialize isolated state
         run: |
-          echo "### Terraform Apply - Dev" >> $GITHUB_STEP_SUMMARY
-          terraform output -json | jq -r 'to_entries[] | "- **\(.key)**: \(.value.value)"' >> $GITHUB_STEP_SUMMARY
+          terraform init -lockfile=readonly \
+            -backend-config="key=environments/$TARGET/terraform.tfstate"
+      - name: Plan and apply on this runner only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          terraform plan -var-file="environments/$TARGET.tfvars" \
+            -out="$work/plan" > /dev/null 2>&1
+          terraform show -json "$work/plan" 2>/dev/null |
+            jq -er '
+              def total($action): map(select(. == $action)) | length;
+              [.resource_changes[]?.change.actions[]] |
+              "Create: \(total("create")), update: \(total("update")), delete: \(total("delete"))"
+            ' > "$work/plan.txt"
+          cat "$work/plan.txt" >> "$GITHUB_STEP_SUMMARY"
+          terraform apply "$work/plan" > /dev/null 2>&1
 
   apply-prod:
-    name: Apply to Production
+    needs: [validate, lint, security, test, terratest]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: prod
+    env:
+      TARGET: prod
+    concurrency: terraform-prod
     runs-on: ubuntu-latest
-    needs: [plan, test, terratest]
-    if: github.ref == 'refs/heads/main'
-    environment:
-      name: prod
-      url: https://example.com
+    permissions:
+      contents: read
+      id-token: write
+    steps: *deploy
+
+  tag-release:
+    needs: apply-prod
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_PROD }}
-          aws-region: us-east-1
-
-      - name: Download Plan
-        uses: actions/download-artifact@v4
-        with:
-          name: prod-tfplan
-
-      - name: Terraform Init
-        run: terraform init -backend-config="key=environments/prod/terraform.tfstate"
-
-      - name: Terraform Apply
-        run: terraform apply -auto-approve prod.tfplan
-
-      - name: Tag Release
-        if: success()
-        uses: actions/github-script@v7
+      - uses: actions/github-script@v8
         with:
           script: |
-            const { data: tags } = await github.rest.repos.listTags({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              per_page: 1
-            });
-
-            const lastTag = tags[0]?.name || 'v0.0.0';
-            const version = lastTag.replace('v', '').split('.');
-            version[2] = parseInt(version[2]) + 1;
-            const newTag = `v${version.join('.')}`;
-
             await github.rest.git.createRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: `refs/tags/${newTag}`,
+              ...context.repo,
+              ref: `refs/tags/deploy-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`,
               sha: context.sha
             });
 
   drift-detection:
-    name: Drift Detection
-    runs-on: ubuntu-latest
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
     strategy:
+      fail-fast: false
       matrix:
         environment: [dev, staging, prod]
+    environment: drift-${{ matrix.environment }}
+    env:
+      TARGET: ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets[format('AWS_ROLE_{0}', matrix.environment)] }}
-          aws-region: us-east-1
-
-      - name: Terraform Init
-        run: terraform init -backend-config="key=environments/${{ matrix.environment }}/terraform.tfstate"
-
-      - name: Detect Drift
+      - *checkout
+      - *terraform
+      - *aws
+      - *init
+      - name: Detect drift
         id: plan
+        shell: bash
         run: |
-          terraform plan \
-            -var-file="environments/${{ matrix.environment }}.tfvars" \
-            -detailed-exitcode \
-            -no-color > drift.txt 2>&1 || EXITCODE=$?
-
-          echo "exitcode=${EXITCODE}" >> $GITHUB_OUTPUT
-
-      - name: Create Issue on Drift
-        if: steps.plan.outputs.exitcode == '2'
-        uses: actions/github-script@v7
+          status=0
+          terraform plan -refresh-only -detailed-exitcode \
+            -var-file="environments/$TARGET.tfvars" > /dev/null 2>&1 || status=$?
+          case "$status" in
+            0) echo 'drift=false' >> "$GITHUB_OUTPUT" ;;
+            2) echo 'drift=true' >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Drift check failed for $TARGET ($status)"; exit "$status" ;;
+          esac
+      - name: Report drift without publishing resource data
+        if: steps.plan.outputs.drift == 'true'
+        uses: actions/github-script@v8
         with:
           script: |
-            const fs = require('fs');
-            const drift = fs.readFileSync('drift.txt', 'utf8');
-
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `Infrastructure Drift Detected - ${{ matrix.environment }}`,
-              body: `### Drift Detection Alert
-
-              Drift detected in **${{ matrix.environment }}** environment.
-
-              \`\`\`terraform
-              ${drift}
-              \`\`\`
-
-              **Action Required**: Review and apply changes or update state.`,
-              labels: ['drift', 'infrastructure', '${{ matrix.environment }}']
+              ...context.repo,
+              title: `Terraform drift in ${process.env.TARGET}`,
+              body: 'Review a fresh refresh-only plan in a trusted session.'
             });
 ```
 
