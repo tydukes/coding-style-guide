@@ -10160,63 +10160,62 @@ jobs:
 
 ### GitLab CI Terraform Pipeline
 
-Complete production-ready GitLab CI pipeline:
+Use a root module with an empty `backend "http" {}` block, a committed provider lock file and
+`environments/{dev,staging,prod}.tfvars`. Add a single mock-only `sandbox.tftest.hcl` plan as in
+the [AWS quickstart](https://github.com/tydukes/coding-style-guide/blob/main/examples/terraform/aws-quickstart/sandbox.tftest.hcl).
+The [merge request widget](https://docs.gitlab.com/user/infrastructure/iac/mr_integration/)
+counts changes against **empty mock state**. It cannot predict changes to live infrastructure.
+
+- Protect `develop`, the default branch and all deployment environments. Disable merge request access
+  to protected variables and runners. Use disposable runners without cloud credentials or metadata access
+  for validation. Deny untrusted refs and merge requests in cloud trust policies.
+- Reserve the `protected-terraform` runner tag for isolated protected jobs. Inject temporary AWS credentials
+  scoped to the exact environment, with read-only roles for `drift/*`. Disable pipeline variable overrides.
+- Use a separate private [state project](https://docs.gitlab.com/user/infrastructure/iac/terraform_state/)
+  per environment. Keep the application project off its job token allowlist. Scope protected variables
+  `STATE_PROJECT_ID`, `TF_HTTP_USERNAME` (bot username) and masked `TF_HTTP_PASSWORD` (expiring state
+  project access token with Maintainer and `api` for locking) to the matching deployment and drift environments.
+- Schedule only on the protected default branch. Scope a separate masked, protected `DRIFT_ISSUE_TOKEN`
+  to `drift/*` with permission to [create issues](https://docs.gitlab.com/api/issues/#create-an-issue)
+  in the application project (expiring project access token, Reporter, `api`). Rotate tokens before expiry.
+- The optional Terratest and Infracost jobs assume a separate integration account and a cost API key
+  scoped to the `integration` and `cost` environments respectively. Omit them if unused.
+- Manual approval authorizes a fresh plan and immediate apply of that commit. Review code and inputs before
+  starting the job. Only action counts reach the log. Keep debug tracing off and disable artifact retention
+  for the most recent successful pipeline if the expiry below must be enforced.
 
 ```yaml
 ## .gitlab-ci.yml
 variables:
   TF_VERSION: "1.17.2"
-  TF_ROOT: ${CI_PROJECT_DIR}
-  TF_STATE_NAME: default
   TFLINT_VERSION: "v0.50.0"
   AWS_DEFAULT_REGION: us-east-1
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
 
-stages:
-  - validate
-  - test
-  - plan
-  - apply
-  - cleanup
+stages: [validate, test, apply, cleanup]
 
 workflow:
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
 
-.terraform_base:
+.terraform:
   image:
     name: hashicorp/terraform:$TF_VERSION
     entrypoint: [""]
-  cache:
-    key: ${CI_COMMIT_REF_SLUG}
-    paths:
-      - ${TF_ROOT}/.terraform
-      - ${TF_ROOT}/.terraform.lock.hcl
-  before_script:
-    - cd ${TF_ROOT}
-    - terraform --version
-    - terraform init -backend-config="address=${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/${TF_STATE_NAME}"
-
-fmt:
-  extends: .terraform_base
-  stage: validate
-  script:
-    - terraform fmt -check=true -diff=true -recursive
-  allow_failure: false
-  rules:
-    - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 validate:
-  extends: .terraform_base
+  extends: .terraform
   stage: validate
   script:
+    - terraform fmt -check -recursive
+    - terraform init -backend=false -lockfile=readonly
     - terraform validate
-  artifacts:
-    reports:
-      terraform: ${TF_ROOT}/validate.json
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push"'
 
 tflint:
   stage: validate
@@ -10261,25 +10260,23 @@ tfsec:
   allow_failure: true
 
 terraform-test:
-  image:
-    name: hashicorp/terraform:$TF_VERSION
-    entrypoint: [""]
+  extends: .terraform
   stage: test
   script:
-    - terraform init -backend=false -input=false
-    - terraform test -junit-xml=test-results.xml
+    - terraform init -backend=false -lockfile=readonly
+    - terraform test -filter=sandbox.tftest.hcl -junit-xml=test-results.xml
   artifacts:
     reports:
       junit: test-results.xml
     when: always
-    expire_in: 7 days
+    expire_in: 1 day
   rules:
-    - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: '$CI_PIPELINE_SOURCE == "push"'
 
 terratest:
   stage: test
   environment: integration
+  tags: [protected-terraform]
   image: golang:1.24
   before_script:
     - apt-get update && apt-get install -y wget unzip
@@ -10287,193 +10284,175 @@ terratest:
     - unzip terraform_${TF_VERSION}_linux_amd64.zip -d /usr/local/bin/
     - cd tests && go mod download
   script:
-    - go test -v -timeout 60m -parallel 10 -json > test-events.jsonl
-  artifacts:
-    paths:
-      - tests/test-events.jsonl
-    when: always
-    expire_in: 7 days
+    - go test -v -timeout 60m -parallel 10 > /dev/null 2>&1
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
-  allow_failure: true
-
-.plan_template:
-  extends: .terraform_base
-  stage: plan
-  script:
-    - terraform plan -var-file="environments/${ENVIRONMENT}.tfvars" -out=${ENVIRONMENT}.tfplan
-    - terraform show -json ${ENVIRONMENT}.tfplan > ${ENVIRONMENT}.tfplan.json
-  artifacts:
-    name: plan-${ENVIRONMENT}
-    paths:
-      - ${ENVIRONMENT}.tfplan
-      - ${ENVIRONMENT}.tfplan.json
-    reports:
-      terraform: ${ENVIRONMENT}.tfplan.json
-    expire_in: 7 days
-
-plan:dev:
-  extends: .plan_template
-  variables:
-    ENVIRONMENT: dev
-    TF_STATE_NAME: dev
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-    - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - "**/*.tf"
-        - "**/*.tfvars"
-        - ".gitlab-ci.yml"
-
-plan:staging:
-  extends: .plan_template
-  variables:
-    ENVIRONMENT: staging
-    TF_STATE_NAME: staging
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
-
-plan:prod:
-  extends: .plan_template
-  variables:
-    ENVIRONMENT: prod
-    TF_STATE_NAME: prod
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-
-.apply_template:
-  extends: .terraform_base
-  stage: apply
-  script:
-    - terraform apply -auto-approve ${ENVIRONMENT}.tfplan
-    - terraform output -json > ${ENVIRONMENT}-outputs.json
-  artifacts:
-    name: outputs-${ENVIRONMENT}
-    paths:
-      - ${ENVIRONMENT}-outputs.json
-    expire_in: 90 days
-  dependencies:
-    - plan:${ENVIRONMENT}
-
-apply:dev:
-  extends: .apply_template
-  variables:
-    ENVIRONMENT: dev
-    TF_STATE_NAME: dev
-  environment:
-    name: dev
-    url: https://dev.example.com
-    on_stop: destroy:dev
-    auto_stop_in: 1 week
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-      when: manual
-  needs:
-    - plan:dev
-    - terraform-test
-
-apply:staging:
-  extends: .apply_template
-  variables:
-    ENVIRONMENT: staging
-    TF_STATE_NAME: staging
-  environment:
-    name: staging
-    url: https://staging.example.com
-    on_stop: destroy:staging
-  rules:
-    - if: $CI_COMMIT_BRANCH == "develop"
-      when: manual
-  needs:
-    - plan:staging
-    - terraform-test
-    - terratest
-
-apply:prod:
-  extends: .apply_template
-  variables:
-    ENVIRONMENT: prod
-    TF_STATE_NAME: prod
-  environment:
-    name: prod
-    url: https://example.com
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-  needs:
-    - plan:prod
-    - terraform-test
-    - terratest
-
-.destroy_template:
-  extends: .terraform_base
-  stage: cleanup
-  script:
-    - terraform destroy -var-file="environments/${ENVIRONMENT}.tfvars" -auto-approve
-  when: manual
-  environment:
-    name: ${ENVIRONMENT}
-    action: stop
-
-destroy:dev:
-  extends: .destroy_template
-  variables:
-    ENVIRONMENT: dev
-    TF_STATE_NAME: dev
-
-destroy:staging:
-  extends: .destroy_template
-  variables:
-    ENVIRONMENT: staging
-    TF_STATE_NAME: staging
-
-drift-detection:
-  extends: .terraform_base
-  stage: test
-  script:
-    - |
-      for env in dev staging prod; do
-        echo "Checking drift for ${env}..."
-        terraform plan -var-file="environments/${env}.tfvars" -detailed-exitcode || EXIT_CODE=$?
-
-        if [ ${EXIT_CODE} -eq 2 ]; then
-          echo "DRIFT DETECTED in ${env}!"
-          curl -X POST "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/issues" \
-            --header "PRIVATE-TOKEN: ${CI_JOB_TOKEN}" \
-            --data "title=Infrastructure Drift in ${env}" \
-            --data "description=Drift detected. Review required." \
-            --data "labels=drift,${env}"
-        fi
-      done
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   allow_failure: true
 
 cost-estimate:
   stage: test
   image: infracost/infracost:latest
-  before_script:
-    - infracost --version
+  tags: [protected-terraform]
+  environment:
+    name: cost
+    action: verify
   script:
     - |
       for env in dev staging prod; do
-        infracost breakdown \
-          --path . \
-          --terraform-var-file="environments/${env}.tfvars" \
-          --format json \
-          --out-file infracost-${env}.json
+        infracost breakdown --path . --terraform-var-file="environments/$env.tfvars" --format table
       done
-    - infracost output --path "infracost-*.json" --format table
-    - infracost output --path "infracost-*.json" --format html > infracost-report.html
-  artifacts:
-    paths:
-      - infracost-*.json
-      - infracost-report.html
-    expire_in: 30 days
   rules:
-    - if: $CI_MERGE_REQUEST_IID
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   allow_failure: true
+
+mr-summary:
+  extends: .terraform
+  stage: test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - apk add --no-cache jq
+    - terraform init -backend=false -lockfile=readonly
+    - |
+      set -eu
+      set -o pipefail
+      rm -f plan-summary.json
+      terraform test -filter=sandbox.tftest.hcl -json -verbose |
+        jq -en '
+          [inputs | select(.type == "test_plan") | .test_plan] |
+          if length != 1 then error("Expected one mock plan") else .[0] end |
+          [.resource_changes[]?.change.actions[]] |
+          {
+            create: map(select(. == "create")) | length,
+            update: map(select(. == "update")) | length,
+            delete: map(select(. == "delete")) | length
+          }
+        ' > plan-summary.tmp
+      mv plan-summary.tmp plan-summary.json
+  artifacts:
+    access: developer
+    reports:
+      terraform: plan-summary.json
+    expire_in: 1 day
+
+.terraform_base:
+  extends: .terraform
+  tags: [protected-terraform]
+  resource_group: terraform-$ENVIRONMENT
+  before_script:
+    - apk add --no-cache jq curl
+    - |
+      set -eu
+      set -o pipefail
+      umask 077
+      private_dir=$(mktemp -d)
+      trap 'rm -rf "$private_dir"' EXIT
+      export TF_DATA_DIR="$private_dir/data"
+      : "${TF_HTTP_USERNAME:?}" "${TF_HTTP_PASSWORD:?}" "${STATE_PROJECT_ID:?}"
+      export TF_HTTP_ADDRESS="$CI_API_V4_URL/projects/$STATE_PROJECT_ID/terraform/state/$ENVIRONMENT"
+      export TF_HTTP_LOCK_ADDRESS="$TF_HTTP_ADDRESS/lock"
+      export TF_HTTP_UNLOCK_ADDRESS="$TF_HTTP_ADDRESS/lock"
+      export TF_HTTP_LOCK_METHOD=POST
+      export TF_HTTP_UNLOCK_METHOD=DELETE
+      export TF_HTTP_RETRY_WAIT_MIN=5
+      terraform init -lockfile=readonly
+
+.apply_template:
+  extends: .terraform_base
+  stage: apply
+  dependencies: []
+  environment:
+    name: $ENVIRONMENT
+  script:
+    - |
+      terraform plan -lock-timeout=5m -var-file="environments/$ENVIRONMENT.tfvars" \
+        -out="$private_dir/plan" >"$private_dir/plan.log" 2>&1
+      terraform show -json "$private_dir/plan" 2>"$private_dir/show.log" |
+        jq '[.resource_changes[]?.change.actions[]] | {
+          create: map(select(. == "create")) | length,
+          update: map(select(. == "update")) | length,
+          delete: map(select(. == "delete")) | length
+        }'
+      terraform apply -lock-timeout=5m "$private_dir/plan" >"$private_dir/apply.log" 2>&1
+
+apply:dev:
+  extends: .apply_template
+  variables:
+    ENVIRONMENT: dev
+  rules: &develop_rules
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+
+apply:staging:
+  extends: .apply_template
+  variables:
+    ENVIRONMENT: staging
+  rules: *develop_rules
+
+apply:prod:
+  extends: .apply_template
+  variables:
+    ENVIRONMENT: prod
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+
+.destroy_template:
+  extends: .terraform_base
+  stage: cleanup
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop" && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+  environment:
+    name: $ENVIRONMENT
+    action: stop
+  script:
+    - |
+      terraform destroy -lock-timeout=5m -var-file="environments/$ENVIRONMENT.tfvars" \
+        -auto-approve >"$private_dir/destroy.log" 2>&1
+
+destroy:dev:
+  extends: .destroy_template
+  variables:
+    ENVIRONMENT: dev
+  needs: ["apply:dev"]
+
+destroy:staging:
+  extends: .destroy_template
+  variables:
+    ENVIRONMENT: staging
+  needs: ["apply:staging"]
+
+drift-detection:
+  extends: .terraform_base
+  stage: test
+  dependencies: []
+  parallel:
+    matrix:
+      - ENVIRONMENT: [dev, staging, prod]
+  environment:
+    name: drift/$ENVIRONMENT
+    action: verify
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - |
+      status=0
+      terraform plan -lock-timeout=5m -detailed-exitcode -var-file="environments/$ENVIRONMENT.tfvars" \
+        >"$private_dir/drift.log" 2>&1 || status=$?
+      case "$status" in
+        0) echo "No changes in $ENVIRONMENT" ;;
+        2)
+          curl --fail --silent --show-error --output /dev/null \
+            --header "PRIVATE-TOKEN: ${DRIFT_ISSUE_TOKEN:?}" \
+            --data-urlencode "title=Terraform drift in $ENVIRONMENT" \
+            --data-urlencode "description=Review $CI_JOB_URL and rerun a trusted plan." \
+            "$CI_API_V4_URL/projects/$CI_PROJECT_ID/issues"
+          ;;
+        *) echo "Plan failed for $ENVIRONMENT" >&2; exit "$status" ;;
+      esac
 ```
 
 ### Comprehensive Terratest Suite
