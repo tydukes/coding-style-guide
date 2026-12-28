@@ -9770,6 +9770,67 @@ main = rule {
 
 ## Production CI/CD Examples
 
+### Protecting saved plans and outputs
+
+Treat a [saved plan](https://developer.hashicorp.com/terraform/cli/commands/plan#out-filename)
+like state. Even values hidden in terminal output can appear in the binary plan,
+[`terraform show -json`](https://developer.hashicorp.com/terraform/cli/commands/show) and
+[`terraform output -json`](https://developer.hashicorp.com/terraform/cli/commands/output).
+
+| Job | Identity and data access | What reviewers can see |
+|-----|--------------------------|------------------------|
+| Pull or merge request, including same-repository branches | Isolated runner, mock providers, no backend or AWS role | Check status or mock counts |
+| Protected deployment | Approved commit, environment-specific role and state, disposable runner | Action counts and explicitly approved public outputs |
+| Scheduled drift check | Protected default branch, read access to one environment per check | Drift status |
+
+Require approval before the deployment job starts. Restrict [GitHub environments](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+to trusted branches. Bind AWS trust to the intended audience and exact subject for each role.
+For [GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/), restrict the project and ref
+and protect the deployment branch and environment. Never give review jobs access to a runner with ambient credentials.
+A contributor can edit job conditions, so enforce these restrictions outside the proposed pipeline too.
+
+This Bash example **applies changes** in an approved deployment job after initialization.
+Use the native Terraform CLI (`terraform_wrapper: false` on GitHub) and jq on a fresh runner.
+Keep the plan private to this job. Destroy the runner on cancellation even if cleanup cannot run.
+
+```bash
+# protected-deploy.sh
+set +x
+set -euo pipefail
+unset TF_LOG TF_LOG_PATH TF_LOG_CORE TF_LOG_PROVIDER
+umask 077
+private=$(mktemp -d)
+trap 'rm -rf -- "$private"' EXIT
+
+# Keep diagnostics and the binary out of logs, artifacts and shared caches.
+terraform plan -input=false -out="$private/plan" >"$private/plan.log" 2>&1
+terraform show -json "$private/plan" 2>"$private/show.log" |
+  jq -ce '
+    [.resource_changes[]?.change.actions[]] |
+    {
+      create: map(select(. == "create")) | length,
+      update: map(select(. == "update")) | length,
+      delete: map(select(. == "delete")) | length
+    }
+  ' > plan-summary.json
+
+terraform apply -input=false "$private/plan" >"$private/apply.log" 2>&1
+terraform output -json 2>"$private/output.log" |
+  jq -ce '
+    .deployment_region |
+    if .sensitive == false and .type == "string"
+       and (.value == "us-east-1" or .value == "us-west-2")
+    then {deployment_region: .value}
+    else {}
+    end
+  ' > public-outputs.json
+```
+
+Publish only `plan-summary.json` and `public-outputs.json` on success. A replacement counts as both a
+delete and a create. The output filter checks the sensitivity flag, name, type and permitted values.
+It returns an empty object if the approved region is absent or fails a check. Review any expansion of
+that list. Never forward the unfiltered stream, a workspace archive or diagnostic logs to comments or artifacts.
+
 ### GitHub Actions Terraform Workflow
 
 Complete production-ready GitHub Actions workflow:
